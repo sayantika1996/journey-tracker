@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#5b2fc9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My Journey">
+<title>My Tirzepatide Journey</title>
+<link rel="stylesheet" href="styles.css?v=2">
+<script src="app.js?v=2" defer></script>
+</head>
+<body>
+<header class="app-header">
+  <div class="wrap">
+    <h1>My Tirzepatide Journey</h1>
+    <p class="sub">Fridays Health program · private log, saved only in this browser</p>
+  </div>
+  <nav class="tabs wrap" aria-label="Sections">
+    <button type="button" data-tab="dashboard">Dashboard</button>
+    <button type="button" data-tab="doses">Doses</button>
+    <button type="button" data-tab="weight">Weight</button>
+    <button type="button" data-tab="food">Food</button>
+    <button type="button" data-tab="workouts">Workouts</button>
+    <button type="button" data-tab="checkin">Check-in</button>
+    <button type="button" data-tab="fridays">Fridays</button>
+    <button type="button" data-tab="guide">Guide</button>
+    <button type="button" data-tab="settings">Settings</button>
+  </nav>
+</header>
+
+<main class="wrap">
+
+<!-- ============ DASHBOARD ============ -->
+<section id="tab-dashboard" class="tab">
+  <div id="setup-banner" class="banner" hidden>
+    <strong>Welcome!</strong> Start by adding your start weight, goal and height in
+    <button type="button" class="link" data-goto="settings">Settings</button>. Then log your first dose.
+  </div>
+  <div id="backup-banner" class="banner warn" hidden>
+    It has been a while since your last backup. Your data lives only in this browser.
+    <button type="button" class="link" data-goto="settings">Export a backup</button>.
+  </div>
+  <p id="dash-week" class="eyebrow"></p>
+  <div id="dash-stats" class="stats"></div>
+
+  <div class="grid-2">
+    <div class="card"><h2>Today</h2><div id="dash-today"></div></div>
+    <div class="card"><h2>Next dose</h2><div id="dash-next"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Weight trend</h2>
+    <div id="dash-weight-chart" class="chart"></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card"><h2>Protein · last 7 days</h2><div id="dash-protein-chart" class="chart"></div></div>
+    <div class="card"><h2>Last 7 days</h2><div id="dash-week-summary"></div></div>
+  </div>
+
+  <div class="card"><h2>Milestones</h2><div id="dash-milestones" class="chips"></div></div>
+</section>
+
+<!-- ============ DOSES ============ -->
+<section id="tab-doses" class="tab" hidden>
+  <div class="card">
+    <h2>Log an injection</h2>
+    <form id="form-injection" class="form-grid" autocomplete="off">
+      <label>Date<input type="date" name="date" required></label>
+      <label>Time<input type="time" name="time"></label>
+      <label>Dose (mg)<input type="number" name="dose" step="0.25" min="0" max="30" list="dose-list" required></label>
+      <label>Amount drawn <span class="hint">(as on your label, e.g. "25 units")</span><input type="text" name="amount" maxlength="40"></label>
+      <label>Injection site<select name="site" id="inj-site"></select></label>
+      <label class="span-2">Notes / how it went<input type="text" name="notes" maxlength="300" placeholder="e.g. Mild nausea next day, felt full quickly"></label>
+      <div class="actions span-2"><button type="submit" class="btn">Save dose</button><span id="inj-site-hint" class="hint"></span></div>
+    </form>
+    <datalist id="dose-list"><option value="2.5"><option value="5"><option value="7.5"><option value="10"><option value="12.5"><option value="15"></datalist>
+    <p class="note">Log exactly what your Fridays prescription says. Compounded medicine can come in different strengths, so "units" don't always mean the same mg.</p>
+  </div>
+  <div class="card"><h2>Dose history by level</h2><div id="dose-levels"></div></div>
+  <div class="card"><h2>All injections</h2><div id="inj-list" class="table-wrap"></div></div>
+</section>
+
+<!-- ============ WEIGHT ============ -->
+<section id="tab-weight" class="tab" hidden>
+  <div class="card">
+    <h2>Log weight &amp; measurements</h2>
+    <form id="form-weight" class="form-grid" autocomplete="off">
+      <label>Date<input type="date" name="date" required></label>
+      <label>Weight (<span class="u-w"></span>)<input type="number" name="weight" step="0.1" min="40" max="1000" required></label>
+      <label>Waist (<span class="u-l"></span>)<input type="number" name="waist" step="0.1" min="0" max="400"></label>
+      <label>Hips (<span class="u-l"></span>)<input type="number" name="hips" step="0.1" min="0" max="400"></label>
+      <label>Chest / bust (<span class="u-l"></span>)<input type="number" name="chest" step="0.1" min="0" max="400"></label>
+      <label>Upper arm (<span class="u-l"></span>)<input type="number" name="arm" step="0.1" min="0" max="200"></label>
+      <label>Thigh (<span class="u-l"></span>)<input type="number" name="thigh" step="0.1" min="0" max="300"></label>
+      <label>Body fat %<input type="number" name="bodyFat" step="0.1" min="1" max="80"></label>
+      <label class="span-2">Notes<input type="text" name="notes" maxlength="300" placeholder="e.g. Clothes fitting looser"></label>
+      <div class="actions span-2"><button type="submit" class="btn">Save</button></div>
+    </form>
+    <p class="note">Weigh at the same time each day, ideally in the morning after the bathroom and before eating. Daily swings of 1–3 lb are normal, so watch the trend. Take measurements every 2–4 weeks.</p>
+  </div>
+  <div class="card"><h2>Trend</h2><div id="weight-chart" class="chart"></div></div>
+  <div class="card"><h2>Measurement changes</h2><div id="measure-summary"></div></div>
+  <div class="card"><h2>History</h2><div id="weight-list" class="table-wrap"></div></div>
+</section>
+
+<!-- ============ FOOD ============ -->
+<section id="tab-food" class="tab" hidden>
+  <div class="card">
+    <div class="day-nav">
+      <button type="button" class="btn ghost" id="food-prev" aria-label="Previous day">‹</button>
+      <input type="date" id="food-day">
+      <button type="button" class="btn ghost" id="food-next" aria-label="Next day">›</button>
+      <button type="button" class="btn ghost" id="food-today">Today</button>
+    </div>
+    <div id="food-totals"></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>Add food</h2>
+      <form id="form-food" class="form-grid" autocomplete="off">
+        <label>Meal<select name="meal">
+          <option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option><option>Shake / drink</option>
+        </select></label>
+        <label>Food<input type="text" name="item" maxlength="120" required placeholder="e.g. Greek yogurt + berries"></label>
+        <label>Protein (g)<input type="number" name="protein" step="0.5" min="0" max="300"></label>
+        <label>Calories<input type="number" name="calories" step="1" min="0" max="5000"></label>
+        <label>Fiber (g)<input type="number" name="fiber" step="0.5" min="0" max="100"></label>
+        <label>Notes<input type="text" name="notes" maxlength="200" placeholder="e.g. Only ate half"></label>
+        <div class="actions span-2"><button type="submit" class="btn">Add to day</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Food log</h2>
+      <div id="food-list"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Quick-add food library</h2>
+    <p class="note">These are rough values per serving. Check the labels on what you buy. Tap <b>+</b> to add an item to the day shown above.</p>
+    <div id="food-library"></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>Eating on tirzepatide</h2>
+      <ul class="tight">
+        <li><b>Protein first.</b> Eat the protein on your plate before anything else, because you'll fill up fast.</li>
+        <li><b>Small plates, slow pace.</b> Put your fork down between bites and stop at the first sign of fullness.</li>
+        <li><b>Plate method:</b> ½ non-starchy veg · ¼ protein · ¼ smart carbs (beans, whole grains, fruit).</li>
+        <li><b>Hydrate between meals.</b> Sip all day. Big gulps with meals can make nausea worse.</li>
+        <li><b>Go easy on</b> greasy and fried food, very sweet food, alcohol and fizzy drinks, especially in the 1–3 days after a dose.</li>
+        <li><b>Fiber + water + walking</b> help with constipation. Add fiber gradually.</li>
+        <li>Don't lie down for 2–3 hours after eating if you have reflux.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Meal ideas</h2>
+      <h3>Breakfast</h3>
+      <ul class="tight">
+        <li>Greek yogurt with berries and chia (about 20 g protein)</li>
+        <li>Egg-white veggie scramble with 1 toast (about 25 g)</li>
+        <li>Besan or moong chilla stuffed with paneer (about 20 g)</li>
+      </ul>
+      <h3>Lunch / dinner</h3>
+      <ul class="tight">
+        <li>Chicken or tofu tikka with a big salad and a little raita</li>
+        <li>Dal with sautéed veg and a small portion of rice or 1 roti</li>
+        <li>Salmon or shrimp with roasted vegetables</li>
+        <li>Tuna or chicken lettuce wraps</li>
+      </ul>
+      <h3>Snacks</h3>
+      <ul class="tight">
+        <li>Cottage cheese with fruit · string cheese · edamame · roasted chana · protein shake</li>
+      </ul>
+      <h3>Rough nausea day</h3>
+      <ul class="tight">
+        <li>Bone broth, ginger tea, crackers with string cheese, plain yogurt, a protein shake sipped slowly, toast</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ WORKOUTS ============ -->
+<section id="tab-workouts" class="tab" hidden>
+  <div class="grid-2">
+    <div class="card">
+      <h2>Log a workout</h2>
+      <form id="form-workout" class="form-grid" autocomplete="off">
+        <label>Date<input type="date" name="date" required></label>
+        <label>Type<select name="type">
+          <option>Strength</option><option>Walk</option><option>Cardio</option><option>Yoga / mobility</option><option>Pilates</option><option>Sports / other</option>
+        </select></label>
+        <label>Minutes<input type="number" name="duration" min="0" max="600" step="1"></label>
+        <label>Steps (day total)<input type="number" name="steps" min="0" max="100000" step="1"></label>
+        <label>Effort (1–10)<select name="rpe">
+          <option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option>
+        </select></label>
+        <label>Energy level<select name="energy">
+          <option value="">—</option><option>Low</option><option>OK</option><option>Good</option><option>Great</option>
+        </select></label>
+        <label class="span-2">Exercises / details<textarea name="details" rows="3" maxlength="1000" placeholder="e.g. Goblet squat 3×10 @ 20 lb, rows 3×10 @ 15 lb"></textarea></label>
+        <div class="actions span-2"><button type="submit" class="btn">Save workout</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <h2>This week</h2>
+      <div id="workout-week"></div>
+      <h3>Weekly targets</h3>
+      <ul class="tight">
+        <li><b>Strength 2–3×/week</b> on non-back-to-back days. This is the most important part for keeping muscle while you lose weight.</li>
+        <li><b>Walking:</b> start from your usual step count and add about 1,000 steps a day each week until you reach your step goal.</li>
+        <li><b>Cardio:</b> work up to about 150 minutes a week of moderate cardio, where you can talk but not sing.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Beginner strength plan</h2>
+    <p class="note">Weeks 1–4: do A and B once each week. From week 5: alternate A/B/A, then B/A/B. Rest 60–90 seconds between sets. When every set feels like about a 7/10, add 1–2 reps; once you hit the top of the rep range, add a little weight. Dumbbells or resistance bands are enough.</p>
+    <div class="grid-3">
+      <div class="plan">
+        <h3>Workout A</h3>
+        <ol class="tight">
+          <li>Goblet squat (to a chair is fine): 3×10</li>
+          <li>Incline push-up (counter or bench): 3×8–12</li>
+          <li>One-arm dumbbell row: 3×10 per side</li>
+          <li>Glute bridge: 3×12</li>
+          <li>Plank: 3×20–30 s</li>
+          <li>Farmer carry: 3×30–40 m</li>
+        </ol>
+        <button type="button" class="btn ghost" data-template="A">Log Workout A</button>
+      </div>
+      <div class="plan">
+        <h3>Workout B</h3>
+        <ol class="tight">
+          <li>Dumbbell Romanian deadlift: 3×10</li>
+          <li>Dumbbell shoulder press: 3×10</li>
+          <li>Reverse lunge or split squat: 3×8 per side</li>
+          <li>Band or cable lat pulldown: 3×12</li>
+          <li>Dead bug: 3×8 per side</li>
+          <li>Step-ups: 3×10 per side</li>
+        </ol>
+        <button type="button" class="btn ghost" data-template="B">Log Workout B</button>
+      </div>
+      <div class="plan">
+        <h3>Walk / cardio</h3>
+        <ul class="tight">
+          <li>Brisk walk, 20–40 min (an after-meal walk helps digestion)</li>
+          <li>Incline treadmill, bike or elliptical</li>
+          <li>Warm up 5 min first, then cool down and stretch 5 min</li>
+        </ul>
+        <p class="note">On days with bad nausea or low energy, a gentle walk or mobility session still counts. Eat a little protein and hydrate before training. Stop if you feel dizzy or lightheaded.</p>
+        <button type="button" class="btn ghost" data-template="walk">Log a walk</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card"><h2>History</h2><div id="workout-list" class="table-wrap"></div></div>
+</section>
+
+<!-- ============ CHECK-IN ============ -->
+<section id="tab-checkin" class="tab" hidden>
+  <div class="card">
+    <h2>Daily check-in</h2>
+    <p class="note">This takes about 30 seconds. Patterns here, especially in the days after a dose or a dose increase, are useful to share with your Fridays provider.</p>
+    <form id="form-checkin" class="form-grid three" autocomplete="off">
+      <label>Date<input type="date" name="date" required></label>
+      <label>Appetite<select name="appetite">
+        <option value="1">1 · Barely hungry</option><option value="2">2 · Low</option><option value="3" selected>3 · Normal</option><option value="4">4 · Hungry</option><option value="5">5 · Very hungry</option>
+      </select></label>
+      <label>Food noise / cravings<select name="cravings">
+        <option value="0">None</option><option value="1">Mild</option><option value="2">Moderate</option><option value="3">Strong</option>
+      </select></label>
+      <label>Nausea<select name="nausea" class="sev"></select></label>
+      <label>Constipation<select name="constipation" class="sev"></select></label>
+      <label>Diarrhea<select name="diarrhea" class="sev"></select></label>
+      <label>Reflux / heartburn<select name="reflux" class="sev"></select></label>
+      <label>Fatigue<select name="fatigue" class="sev"></select></label>
+      <label>Headache<select name="headache" class="sev"></select></label>
+      <label>Mood<select name="mood">
+        <option value="1">1 · Rough</option><option value="2">2 · Low</option><option value="3" selected>3 · OK</option><option value="4">4 · Good</option><option value="5">5 · Great</option>
+      </select></label>
+      <label>Sleep (hours)<input type="number" name="sleep" step="0.5" min="0" max="24"></label>
+      <label>Bowel movement today?<select name="bm"><option value="">—</option><option>Yes</option><option>No</option></select></label>
+      <label class="span-3">Notes / journal<textarea name="notes" rows="2" maxlength="1000" placeholder="How are you feeling? Any wins or struggles?"></textarea></label>
+      <div class="actions span-3"><button type="submit" class="btn">Save check-in</button><span class="hint">Saving again on the same date replaces that day's check-in.</span></div>
+    </form>
+  </div>
+  <div class="card"><h2>Symptom trend (last 14 days)</h2><div id="checkin-trend" class="table-wrap"></div></div>
+  <div class="card"><h2>History</h2><div id="checkin-list" class="table-wrap"></div></div>
+</section>
+
+<!-- ============ FRIDAYS ============ -->
+<section id="tab-fridays" class="tab" hidden>
+  <div class="grid-2">
+    <div class="card">
+      <h2>My prescription &amp; program</h2>
+      <form id="form-rx" class="form-grid" autocomplete="off">
+        <label class="span-2">Medication<input type="text" name="medication" maxlength="120"></label>
+        <label>Strength / concentration<input type="text" name="concentration" maxlength="120" placeholder="exactly as on your vial label"></label>
+        <label>Pharmacy<input type="text" name="pharmacy" maxlength="120"></label>
+        <label class="span-2">Dosing instructions<textarea name="instructions" rows="3" maxlength="1000" placeholder="Copy your provider's instructions word for word"></textarea></label>
+        <label>Care team / contact<input type="text" name="careTeam" maxlength="200" placeholder="How to message your provider"></label>
+        <label>Storage notes<input type="text" name="storage" maxlength="200" placeholder="e.g. Refrigerate; per label"></label>
+        <label>Next refill / order date<input type="date" name="nextRefill"></label>
+        <label>Membership renews<input type="date" name="renewalDate"></label>
+        <div class="actions span-2"><button type="submit" class="btn">Save</button><span id="rx-saved" class="hint"></span></div>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Program timeline</h2>
+      <form id="form-event" class="form-grid" autocomplete="off">
+        <label>Date<input type="date" name="date" required></label>
+        <label>Event<select name="type">
+          <option>Provider check-in</option><option>Message to care team</option><option>Dose change approved</option><option>Order placed</option><option>Shipped</option><option>Delivered</option><option>Labs</option><option>Other</option>
+        </select></label>
+        <label class="span-2">Notes<input type="text" name="notes" maxlength="300" placeholder="e.g. Approved to move to 5 mg on next dose"></label>
+        <div class="actions span-2"><button type="submit" class="btn">Add</button></div>
+      </form>
+      <div id="event-list" class="table-wrap"></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>Questions for my provider</h2>
+      <form id="form-question" class="inline-form" autocomplete="off">
+        <input type="text" name="text" maxlength="300" required placeholder="e.g. Can I stay on 2.5 mg one more month?">
+        <button type="submit" class="btn">Add</button>
+      </form>
+      <ul id="question-list" class="checklist"></ul>
+    </div>
+    <div class="card">
+      <h2>Check-in summary for Fridays</h2>
+      <p class="note">This builds a short summary of the last 4 weeks (weight, doses, side effects, protein, workouts and your open questions) that you can paste into a message to your care team.</p>
+      <div class="actions"><button type="button" class="btn" id="btn-summary">Build summary</button><button type="button" class="btn ghost" id="btn-copy">Copy</button><span id="copy-status" class="hint"></span></div>
+      <textarea id="summary-out" rows="12" readonly></textarea>
+    </div>
+  </div>
+</section>
+
+<!-- ============ GUIDE ============ -->
+<section id="tab-guide" class="tab" hidden>
+  <div class="banner">This is general information taken from the FDA prescribing information for tirzepatide (Zepbound/Mounjaro). It isn't medical advice. Your Fridays prescription and care team come first, and compounded plans may use different doses or units.</div>
+
+  <details class="card" open>
+    <summary>Taking your weekly dose</summary>
+    <ul class="tight">
+      <li>Inject once a week on the same day, at any time of day, with or without food.</li>
+      <li>You can move your injection day if there are <b>at least 3 days (72 hours)</b> between two doses.</li>
+      <li><b>Missed a dose?</b> Take it as soon as you can if it's within <b>4 days (96 hours)</b> of the missed dose. If more than 4 days have passed, skip it and take your next dose on your normal day. Check with your care team if you're unsure.</li>
+      <li>Follow the storage instructions on your pharmacy label. Compounded vials are usually kept in the refrigerator.</li>
+    </ul>
+  </details>
+
+  <details class="card">
+    <summary>Typical dose steps (brand-name schedule)</summary>
+    <ul class="tight">
+      <li>Start at <b>2.5 mg weekly for 4 weeks</b>. This starting dose is mainly to help your body adjust.</li>
+      <li>Then go to 5 mg. Further increases are 2.5 mg at a time, after <b>at least 4 weeks</b> on the current dose (7.5 → 10 → 12.5 → 15 mg max).</li>
+      <li>Lots of people stay on a lower dose for longer if it's working or side effects are hard. Your provider decides the pace, so log a "Dose change approved" event in the Fridays tab.</li>
+    </ul>
+  </details>
+
+  <details class="card">
+    <summary>Injection sites &amp; rotation</summary>
+    <ul class="tight">
+      <li>Stomach (at least 2 inches from your belly button), front of your thighs, or the back of your upper arms (easier with someone helping).</li>
+      <li>Use a different spot each week. The Doses tab suggests the next site in your rotation.</li>
+      <li>Avoid skin that's bruised, tender, red, hard or scarred.</li>
+    </ul>
+  </details>
+
+  <details class="card">
+    <summary>Common side effects &amp; what helps</summary>
+    <p>The most common are nausea, diarrhea, constipation, vomiting, indigestion or reflux, stomach pain, tiredness and injection-site reactions. Some people notice hair shedding with fast weight loss. Side effects usually show up most after starting or raising the dose, then ease off.</p>
+    <ul class="tight">
+      <li><b>Nausea:</b> eat smaller meals, eat slowly, choose bland foods, avoid grease, try ginger, and stop at the first sign of fullness.</li>
+      <li><b>Constipation:</b> drink water, add fiber gradually, walk daily, and ask your provider about a stool softener or fiber supplement.</li>
+      <li><b>Diarrhea or vomiting:</b> replace fluids and electrolytes. Being dehydrated can stress your kidneys.</li>
+      <li><b>Fatigue:</b> eat enough protein, drink fluids and get enough sleep. Make workouts lighter on rough days.</li>
+    </ul>
+  </details>
+
+  <details class="card" open>
+    <summary>Contact your care team or get urgent help if…</summary>
+    <ul class="tight">
+      <li>You have <b>severe stomach pain that won't go away</b>, with or without vomiting (it can spread to your back). This can be a sign of pancreatitis.</li>
+      <li>You have <b>upper-right belly pain, fever, yellow skin or eyes, or clay-colored stools</b>. These can be signs of a gallbladder problem.</li>
+      <li>You <b>can't keep fluids down</b> or have signs of dehydration (very little urine, dizziness).</li>
+      <li>You have <b>swelling of the face, lips or throat, trouble breathing</b>, or a severe rash. Call emergency services.</li>
+      <li>You notice <b>a lump or swelling in your neck, hoarseness, or trouble swallowing</b>.</li>
+      <li>You feel <b>shaky, sweaty or confused</b> (low blood sugar), especially if you take diabetes medicine.</li>
+      <li>You have mood changes or thoughts of self-harm.</li>
+    </ul>
+  </details>
+
+  <details class="card">
+    <summary>Good to know</summary>
+    <ul class="tight">
+      <li><b>Birth control pills:</b> tirzepatide can make them less effective. The label advises switching to a non-pill method, or adding a backup method, for 4 weeks after you start and for 4 weeks after each dose increase. Ask your provider.</li>
+      <li>Tell your provider if you're pregnant, planning a pregnancy or breastfeeding.</li>
+      <li><b>Before any surgery or procedure with sedation or anesthesia</b>, tell the doctor you take a GLP-1/GIP medicine, because of the risk of stomach contents getting into the lungs.</li>
+      <li>Tell your provider about all your medicines. Slower stomach emptying can change how some oral medicines are absorbed.</li>
+    </ul>
+  </details>
+
+  <details class="card">
+    <summary>Nutrition &amp; movement targets</summary>
+    <ul class="tight">
+      <li><b>Protein:</b> many clinicians suggest about 1.0–1.5 g per kg of <i>goal</i> body weight per day (roughly 0.45–0.7 g per lb). Ask Fridays for your personal target and set it in Settings.</li>
+      <li><b>Fiber:</b> 25–30 g a day, increased gradually.</li>
+      <li><b>Fluids:</b> about 8–12 cups a day. You'll need more on hot days, workout days, or with diarrhea.</li>
+      <li><b>Strength training</b> 2–3 times a week helps keep your muscle while you lose weight.</li>
+      <li>Very low intake for a long time isn't the goal. If you regularly can't eat enough, tell your provider.</li>
+    </ul>
+  </details>
+</section>
+
+<!-- ============ SETTINGS ============ -->
+<section id="tab-settings" class="tab" hidden>
+  <div class="card">
+    <h2>My profile &amp; targets</h2>
+    <form id="form-profile" class="form-grid three" autocomplete="off">
+      <label>Name<input type="text" name="name" maxlength="60"></label>
+      <label>Units<select name="units"><option value="lb">Pounds / inches</option><option value="kg">Kilograms / cm</option></select></label>
+      <label>Journey start date<input type="date" name="startDate"></label>
+      <label>Start weight (<span class="u-w"></span>)<input type="number" name="startWeight" step="0.1" min="40" max="1000"></label>
+      <label>Goal weight (<span class="u-w"></span>)<input type="number" name="goalWeight" step="0.1" min="40" max="1000"></label>
+      <label>Height (<span class="u-l"></span>)<input type="number" name="height" step="0.1" min="20" max="300"></label>
+      <label>Injection day<select name="injectionDay">
+        <option value="">Not set</option><option>Sunday</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option>
+      </select></label>
+      <label>Protein target (g/day)<span class="with-btn"><input type="number" name="proteinTarget" min="0" max="400"><button type="button" class="btn ghost small" id="btn-suggest-protein" title="1.2 g per kg of goal weight">Suggest</button></span></label>
+      <label>Fiber target (g/day)<input type="number" name="fiberTarget" min="0" max="100"></label>
+      <label>Water target (cups/day)<input type="number" name="waterTarget" min="0" max="30"></label>
+      <label>Step goal (per day)<input type="number" name="stepGoal" min="0" max="50000" step="500"></label>
+      <label>Calorie target <span class="hint">(optional)</span><input type="number" name="calorieTarget" min="0" max="6000"></label>
+      <div class="actions span-3"><button type="submit" class="btn">Save profile</button><span id="profile-saved" class="hint"></span></div>
+    </form>
+    <p class="note">Pick your units before you start logging. Changing them later won't convert numbers you've already saved.</p>
+  </div>
+
+  <div class="card">
+    <h2>Your data</h2>
+    <p>Everything is saved only in this browser on this computer. Nothing is uploaded anywhere. Clearing your browser data will erase it, so <b>export a backup now and then</b> (and keep it somewhere safe, like iCloud Drive).</p>
+    <p id="backup-status" class="hint"></p>
+    <div class="actions">
+      <button type="button" class="btn" id="btn-export">Export backup (.json)</button>
+      <label class="btn ghost file-btn">Import backup<input type="file" id="file-import" accept="application/json,.json"></label>
+      <button type="button" class="btn danger" id="btn-reset">Erase all data</button>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap foot">
+  <p>Personal tracking tool, not medical advice. Always follow your Fridays Health prescription and care team.</p>
+</footer>
+</body>
+</html>
