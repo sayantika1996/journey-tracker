@@ -123,9 +123,11 @@
       version: 1,
       profile: {
         name: '', units: 'lb', startDate: todayStr(), startWeight: '', goalWeight: '', height: '',
-        injectionDay: '', proteinTarget: 100, fiberTarget: 25, waterTarget: 8, stepGoal: 7000, calorieTarget: ''
+        injectionDay: '', proteinTarget: 100, fiberTarget: 30, waterTarget: 8, stepGoal: 7000, calorieTarget: ''
       },
       meta: { lastBackup: '' },
+      plan: { vialMl: 1, levels: [] },
+      vials: [],
       injections: [], weights: [], foods: [], workouts: [], checkins: [],
       water: {},
       fridays: {
@@ -157,7 +159,16 @@
     if (obj.profile && typeof obj.profile === 'object') Object.assign(d.profile, pick(obj.profile, Object.keys(d.profile)));
     if (d.profile.units !== 'kg') d.profile.units = 'lb';
     if (obj.meta && typeof obj.meta === 'object') Object.assign(d.meta, pick(obj.meta, Object.keys(d.meta)));
-    for (const k of ['injections', 'weights', 'foods', 'workouts', 'checkins']) d[k] = cleanList(obj[k]);
+    for (const k of ['injections', 'weights', 'foods', 'workouts', 'checkins', 'vials']) d[k] = cleanList(obj[k]);
+    if (obj.plan && typeof obj.plan === 'object') {
+      d.plan.vialMl = num(obj.plan.vialMl, 0.1, 10) ?? 1;
+      if (Array.isArray(obj.plan.levels)) {
+        d.plan.levels = obj.plan.levels
+          .filter((l) => l && typeof l === 'object')
+          .map((l) => ({ name: str(l.name, 40), mg: num(l.mg, 0, 50), units: num(l.units, 0, 100), weeks: num(l.weeks, 1, 52) ?? 4 }))
+          .slice(0, 12);
+      }
+    }
     if (obj.water && typeof obj.water === 'object') {
       for (const [k, v] of Object.entries(obj.water)) if (isDate(k) && Number.isFinite(v) && v >= 0) d.water[k] = v;
     }
@@ -242,6 +253,65 @@
       else levels.push({ dose: d, start: inj.date, end: inj.date, count: 1 });
     }
     return levels;
+  }
+  function levelFor(mg) {
+    const m = num(mg);
+    if (m == null) return null;
+    const i = S.plan.levels.findIndex((l) => l.mg != null && Math.abs(l.mg - m) < 0.0005);
+    return i < 0 ? null : Object.assign({ i }, S.plan.levels[i]);
+  }
+  const levelName = (l, i) => (l && l.name) || `Level ${i + 1}`;
+  function doseLabel(mg) {
+    const l = levelFor(mg);
+    return `${fmt(num(mg), 3)} mg` + (l ? ` (${levelName(l, l.i)})` : '');
+  }
+  function injUnits(x) {
+    const u = num(x.units);
+    if (u != null) return u;
+    const m = String(x.amount || '').match(/(\d+(?:\.\d+)?)\s*u/i);
+    return m ? Number(m[1]) : null;
+  }
+  const unitsText = (u) => (u == null ? '' : `${fmt(u, 1)} units (${fmt(u / 100, 2)} mL)`);
+
+  function vialStatus() {
+    const v = byDate(S.vials).pop();
+    if (!v) return null;
+    const discard = addDays(v.date, 28);
+    const used = S.injections.filter((x) => x.date >= v.date).reduce((t, x) => t + (injUnits(x) ?? 0) / 100, 0);
+    const size = num(S.plan.vialMl, 0.1) || 1;
+    return { opened: v.date, discard, used, size, left: Math.max(0, size - used), daysLeft: diffDays(todayStr(), discard) };
+  }
+
+  function stepUpCheck() {
+    const levels = doseLevels();
+    if (!levels.length) return null;
+    const cur = levels[levels.length - 1];
+    const lv = levelFor(cur.dose);
+    const need = lv ? (num(lv.weeks, 1) || 4) : 4;
+    const next = lv ? S.plan.levels[lv.i + 1] || null : null;
+    const ck = byDate(S.checkins.filter((c) => c.date >= cur.start));
+    const se = ck.filter((c) => SYMPTOMS.some(([k]) => num(c[k]) > 0));
+    const ws = weightsSorted();
+    const base = ws.filter((w) => w.date <= cur.start).pop() || ws.find((w) => w.date > cur.start && diffDays(cur.start, w.date) <= 7);
+    const end = ws[ws.length - 1];
+    let rate = null, weeks = null;
+    if (base && end && end.date > base.date) {
+      weeks = Math.max(1, diffDays(base.date, end.date) / 7);
+      rate = ((num(base.weight) - num(end.weight)) / num(base.weight) * 100) / weeks;
+    }
+    return {
+      cur, lv, next, need, ck, se, rate, weeks, base, end,
+      timeOk: cur.count >= need,
+      seOk: ck.length ? se.length === 0 : null,
+      rateOk: rate == null ? null : rate < 1.5
+    };
+  }
+  function stepUpShort() {
+    const c = stepUpCheck();
+    if (!c) return null;
+    if (!c.next) return c.lv ? 'Last level in your plan' : null;
+    if (c.timeOk && c.seOk && c.rateOk) return 'Criteria met. See the Doses tab.';
+    return `${Math.min(c.cur.count, c.need)} of ${c.need} weeks at this level`;
   }
 
   // ---------- UI pieces ----------
@@ -373,7 +443,7 @@
 
   function weightChart(host) {
     const pts = weightsSorted().map((w) => ({ x: w.date, y: num(w.weight) }));
-    const markers = doseLevels().map((l) => ({ x: l.start, label: `${fmt(l.dose, 2)} mg` }));
+    const markers = doseLevels().map((l) => { const lv = levelFor(l.dose); return { x: l.start, label: lv ? levelName(lv, lv.i) : `${fmt(l.dose, 3)} mg` }; });
     lineChart(host, pts, { goal: num(S.profile.goalWeight), unit: wu(), markers, label: 'Weight over time', empty: 'Log your weight to see your trend.' });
   }
 
@@ -408,7 +478,8 @@
       stat('Total lost', lost != null ? `${fmt(lost)} ${wu()}` : '—', pct != null ? `${fmt(pct)}% of start weight` : '', lost > 0 ? 'good' : ''),
       stat('To goal', toGoal != null ? `${fmt(toGoal)} ${wu()}` : '—', journeyPct != null ? `${fmt(journeyPct, 0)}% of the way` : 'set a goal in Settings'),
       stat('BMI', b != null ? fmt(b) : '—', b != null && start != null && bmi(start) != null ? `started at ${fmt(bmi(start))}` : 'add height in Settings'),
-      stat('Current dose', lvl ? `${fmt(lvl.dose, 2)} mg` : '—', lvl ? `${plural(lvl.count, 'dose')} at this level` : 'no doses yet'),
+      stat('Current dose', lvl ? (levelFor(lvl.dose) ? levelName(levelFor(lvl.dose), levelFor(lvl.dose).i) : `${fmt(lvl.dose, 3)} mg`) : '—',
+        lvl ? `${fmt(lvl.dose, 3)} mg${injUnits(li) != null ? ' · ' + fmt(injUnits(li), 1) + ' units' : ''} · ${plural(lvl.count, 'dose')}` : 'no doses yet'),
       stat('Doses taken', String(S.injections.length), li ? `last on ${fmtShort(li.date)}` : '')
     );
 
@@ -432,8 +503,11 @@
     // next dose
     const nx = clear($('#dash-next'));
     if (!li) {
+      const first = S.plan.levels[0];
       nx.append(el('p', { class: 'big-due today', text: 'Ready for your first dose' }),
-        el('p', { class: 'note', text: 'Log each injection to get reminders, site rotation and dose history.' }),
+        el('p', { class: 'note', text: first && first.mg != null
+          ? `${levelName(first, 0)}: ${fmt(first.mg, 3)} mg = ${unitsText(first.units)} once weekly. Check it against your vial label.`
+          : 'Log each injection to get reminders, site rotation and dose history.' }),
         el('button', { type: 'button', class: 'btn', 'data-goto': 'doses' }, 'Log first dose'));
     } else {
       const due = addDays(li.date, 7);
@@ -443,14 +517,21 @@
       else if (n === 0) { label = 'Due today'; cls = 'today'; }
       else {
         label = `${plural(-n, 'day')} overdue`; cls = 'late';
-        advice = -n <= 4
-          ? 'Label guidance: you can still take it within 4 days of the missed dose.'
-          : 'Label guidance: more than 4 days late, so skip it and take your next dose on your regular day. Check with Fridays if unsure.';
+        advice = -n >= 14
+          ? 'More than 2 weeks since a dose. Contact Fridays before restarting, because your dose may need to change.'
+          : 'Missed a dose? Brand-label guidance allows taking it within 4 days, or skipping it after that. For your compounded medicine, check with the pharmacist or Fridays.';
       }
       const kv = el('dl', { class: 'kv' },
         el('dt', { text: 'Due' }), el('dd', { text: fmtDate(due) + (p.injectionDay ? ` (your day: ${p.injectionDay})` : '') }),
-        el('dt', { text: 'Last dose' }), el('dd', { text: `${fmtDate(li.date)} · ${fmt(num(li.dose), 2)} mg${li.site ? ' · ' + li.site : ''}` }),
+        el('dt', { text: 'Last dose' }), el('dd', { text: `${fmtDate(li.date)} · ${doseLabel(li.dose)}${injUnits(li) != null ? ' · ' + fmt(injUnits(li), 1) + ' units' : ''}` }),
         el('dt', { text: 'Next site' }), el('dd', { text: nextSite() }));
+      const su = stepUpShort();
+      if (su) kv.append(el('dt', { text: 'Step-up check' }), el('dd', { text: su }));
+      const v = vialStatus();
+      if (v) {
+        kv.append(el('dt', { text: 'Vial' }), el('dd', { text: `≈${fmt(v.left, 2)} mL left · discard ${v.daysLeft >= 0 ? 'by ' + fmtShort(v.discard) : 'date passed'}` }));
+        if (due > v.discard || v.daysLeft < 0) advice = (advice ? advice + ' ' : '') + 'Your next dose falls after the vial\'s 28-day discard date, so open a new vial.';
+      }
       const rx = S.fridays.rx;
       if (isDate(rx.nextRefill)) {
         const r = diffDays(today, rx.nextRefill);
@@ -502,6 +583,7 @@
     const lbSteps = u === 'kg' ? [2.5, 5, 10, 20, 30] : [5, 10, 25, 50, 75];
     lbSteps.forEach((v) => m.push([`${v} ${u} down`, lost != null && lost >= v]));
     [5, 10, 15, 20].forEach((v) => m.push([`${v}% lost`, pct != null && pct >= v]));
+    if (bmi(start) != null && bmi(start) > 25) m.push(['BMI 25 (talk about maintenance)', bmi(cur) != null && bmi(cur) <= 25]);
     if (goal != null) m.push(['Goal weight!', cur != null && cur <= goal]);
     m.push(['10 strength sessions', strength >= 10]);
     m.push(['25 strength sessions', strength >= 25]);
@@ -514,32 +596,156 @@
   }
 
   // ---------- render: doses ----------
+  function populateLevelSelect() {
+    const sel = $('#inj-level');
+    const prev = sel.value;
+    fill(sel, S.plan.levels.map((l, i) => el('option', { value: String(i), text: `${levelName(l, i)} · ${fmt(l.mg, 3)} mg · ${fmt(l.units, 1)} units` })),
+      el('option', { value: '', text: 'Custom / other' }));
+    if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+    fill($('#dose-list'), S.plan.levels.filter((l) => l.mg != null).map((l) => el('option', { value: String(l.mg) })));
+  }
+  function applyLevel(i) {
+    const l = S.plan.levels[i];
+    if (!l) return;
+    const f = $('#form-injection');
+    if (l.mg != null) f.dose.value = l.mg;
+    f.units.value = l.units != null ? l.units : '';
+    updateMl();
+  }
+  function updateMl() {
+    const u = num($('#inj-units').value, 0, 100);
+    $('#inj-ml').textContent = u != null ? `= ${fmt(u / 100, 2)} mL` : '(U-100 syringe)';
+  }
   function resetInjectionForm() {
     const f = $('#form-injection');
     f.reset();
+    populateLevelSelect();
     f.date.value = todayStr();
     const li = lastInjection();
-    if (li) { f.dose.value = li.dose; if (li.amount) f.amount.value = li.amount; }
+    const lv = li ? levelFor(li.dose) : null;
+    if (lv) { f.level.value = String(lv.i); applyLevel(lv.i); }
+    else if (!li && S.plan.levels.length) { f.level.value = '0'; applyLevel(0); }
+    else {
+      f.level.value = '';
+      if (li) { f.dose.value = li.dose; const u = injUnits(li); f.units.value = u != null ? u : ''; }
+    }
     f.site.value = nextSite();
+    const v = vialStatus();
+    const need = num(f.units.value, 0, 100);
+    f.newVial.checked = !v || v.daysLeft < 0 || (need != null && v.left * 100 + 0.01 < need);
+    updateMl();
+  }
+  function renderStepUp() {
+    const host = clear($('#uptitrate'));
+    const c = stepUpCheck();
+    if (!c) { host.append(el('p', { class: 'empty', text: 'Log your doses, weigh-ins and daily check-ins, and this checks your plan\'s step-up rules for you.' })); return; }
+    const mark = (ok) => (ok === true ? '✓' : ok === false ? '✗' : '?');
+    const cls = (ok) => 'crit ' + (ok === true ? 'ok' : ok === false ? 'no' : 'unk');
+    const items = [
+      [c.timeOk, `${c.need} weeks at current dose`, `${c.cur.count} of ${c.need} doses at ${doseLabel(c.cur.dose)}`],
+      [c.seOk, 'No side effects', c.seOk === null ? 'No check-ins logged since this dose started' : c.se.length ? `${plural(c.se.length, 'day')} with symptoms (latest ${fmtShort(c.se[c.se.length - 1].date)})` : `${plural(c.ck.length, 'check-in')}, all symptom-free`],
+      [c.rateOk, 'Losing under 1.5% of body weight per week', c.rate == null ? 'Needs a weigh-in near the start of this dose and a more recent one' : `${fmt(c.rate, 2)}% per week (${fmt(num(c.base.weight))} → ${fmt(num(c.end.weight))} ${wu()} over ${fmt(c.weeks, 1)} wk)`],
+      [null, 'No changes to medical, social or surgical history', 'Only you can confirm this one']
+    ];
+    host.append(el('ul', { class: 'crit-list' }, items.map(([ok, t, d]) =>
+      el('li', { class: cls(ok) }, el('span', { class: 'mark', text: mark(ok) }), el('div', null, el('b', { text: t }), el('div', { class: 'hint', text: d }))))));
+    let verdict;
+    const auto = [c.timeOk, c.seOk, c.rateOk];
+    if (!c.next) verdict = c.lv ? 'You\'re on the last level in your plan. Talk to your Fridays provider about next steps.' : 'Add your titration plan in Settings to see your next level.';
+    else if (auto.every((x) => x === true)) verdict = `Meets the tracked criteria. If your history hasn't changed, your plan allows moving to ${levelName(c.next, c.lv.i + 1)}: ${fmt(c.next.mg, 3)} mg = ${unitsText(c.next.units)}. Remember the 4-week birth control precaution after a step up.`;
+    else if (auto.some((x) => x === false)) verdict = `Not yet. Stay at ${doseLabel(c.cur.dose)}, and message Fridays if you're unsure.`;
+    else verdict = 'Not enough data yet. Keep logging weigh-ins and daily check-ins.';
+    host.append(el('p', { class: 'verdict', text: verdict }),
+      el('p', { class: 'note', text: 'Based on the self-step-up rule in your Fridays/OpenLoop instructions. Your provider has the final say.' }));
+  }
+  function renderVial() {
+    const host = clear($('#vial-info'));
+    const v = vialStatus();
+    if (!v) host.append(el('p', { class: 'empty', text: 'No vial logged yet. Tick "I opened a new vial" when you log a dose, or log one below.' }));
+    else {
+      const li = lastInjection();
+      const nextU = li ? injUnits(li) : null;
+      const dosesLeft = nextU ? Math.floor((v.left * 100 + 0.001) / nextU) : null;
+      host.append(el('dl', { class: 'kv' },
+        el('dt', { text: 'Opened' }), el('dd', { text: fmtDate(v.opened) }),
+        el('dt', { text: 'Discard by' }), el('dd', { text: `${fmtDate(v.discard)} (${v.daysLeft >= 0 ? plural(v.daysLeft, 'day') + ' left' : 'passed'})` }),
+        el('dt', { text: 'Used' }), el('dd', { text: `≈${fmt(v.used, 2)} of ${fmt(v.size, 2)} mL` }),
+        el('dt', { text: 'Left' }), el('dd', { text: `≈${fmt(v.left, 2)} mL` + (dosesLeft != null ? ` (enough for ${plural(dosesLeft, 'dose')} at ${fmt(nextU, 1)} units)` : '') })));
+      if (v.daysLeft < 0) host.append(el('p', { class: 'warn-text', text: 'This vial is past its 28-day discard date. Use a new one.' }));
+      else if (li && addDays(li.date, 7) > v.discard) host.append(el('p', { class: 'warn-text', text: 'Your next dose falls after the discard date, so you\'ll need a new vial.' }));
+      else if (dosesLeft === 0) host.append(el('p', { class: 'warn-text', text: 'There isn\'t enough left for another full dose.' }));
+    }
+    const d = el('input', { type: 'date', 'aria-label': 'Vial opened date' });
+    d.value = todayStr();
+    host.append(el('div', { class: 'actions' }, d,
+      el('button', { type: 'button', class: 'btn ghost small', onclick: () => {
+        if (!isDate(d.value)) return;
+        S.vials.push({ id: uid(), date: d.value }); save(); renderAll(); toast('New vial logged');
+      } }, 'Log new vial opened')),
+      el('p', { class: 'note', text: 'Amounts are estimated from the units you log. The vial size is set in Settings → My titration plan.' }));
   }
   function renderDoses() {
+    populateLevelSelect();
+    if (!$('#form-injection').dose.value && S.plan.levels.length) resetInjectionForm();
     $('#inj-site-hint').textContent = `Suggested next site: ${nextSite()}`;
+    renderStepUp();
+    renderVial();
     const levels = doseLevels();
     const lh = clear($('#dose-levels'));
     if (!levels.length) lh.append(el('p', { class: 'empty', text: 'Nothing logged yet.' }));
     else {
       lh.append(table(['Dose', 'From', 'To', { label: 'Doses', num: true }, { label: 'Weeks', num: true }],
-        levels.map((l) => [`${fmt(l.dose, 2)} mg`, fmtDate(l.start), fmtDate(l.end), td(String(l.count), 'num'), td(fmt(diffDays(l.start, l.end) / 7 + 1, 0), 'num')])));
-      const cur = levels[levels.length - 1];
-      if (cur.count >= 4) lh.append(el('p', { class: 'note', text: `You've had ${cur.count} doses at ${fmt(cur.dose, 2)} mg. If you're thinking about the next step, it's a good thing to raise with your Fridays provider.` }));
+        levels.map((l) => [doseLabel(l.dose), fmtDate(l.start), fmtDate(l.end), td(String(l.count), 'num'), td(fmt(diffDays(l.start, l.end) / 7 + 1, 0), 'num')])));
     }
     const asc = injSorted();
     const rows = asc.map((x, i) => {
       const gap = i > 0 ? diffDays(asc[i - 1].date, x.date) : null;
-      return [td(fmtDate(x.date) + (x.time ? ' ' + x.time : ''), 'nowrap'), td(`${fmt(num(x.dose), 2)} mg`, 'num'), x.amount || '',
-        x.site || '', td(gap != null ? `${gap} d` : '—', 'num'), x.notes || '', td(delBtn(() => removeFrom('injections', x.id, 'injection')))];
+      const vialOpened = S.vials.some((v) => v.date === x.date);
+      return [td(fmtDate(x.date) + (x.time ? ' ' + x.time : ''), 'nowrap'), td(doseLabel(x.dose), 'nowrap'), td(unitsText(injUnits(x)) || x.amount || '', 'nowrap'),
+        x.site || '', td(gap != null ? `${gap} d` : '—', 'num'), (vialOpened ? '🆕 vial · ' : '') + (x.notes || ''), td(delBtn(() => removeFrom('injections', x.id, 'injection')))];
     }).reverse();
-    clear($('#inj-list')).append(table(['Date', { label: 'Dose', num: true }, 'Amount', 'Site', { label: 'Gap', num: true }, 'Notes', ''], rows));
+    clear($('#inj-list')).append(table(['Date', 'Dose', 'Drawn', 'Site', { label: 'Gap', num: true }, 'Notes', ''], rows));
+  }
+
+  // ---------- render: plan editor ----------
+  function renderPlanEditor() {
+    const host = clear($('#plan-editor'));
+    const onChange = (i, k) => (e) => {
+      const l = S.plan.levels[i];
+      if (!l) return;
+      if (k === 'name') l.name = str(e.target.value, 40);
+      else if (k === 'weeks') l.weeks = num(e.target.value, 1, 52) ?? 4;
+      else l[k] = num(e.target.value, 0, k === 'units' ? 100 : 50);
+      save(); renderAll();
+    };
+    const inp = (i, k, val, attrs) => {
+      const n = el('input', Object.assign({ 'aria-label': k }, attrs));
+      n.value = val == null ? '' : String(val);
+      n.addEventListener('change', onChange(i, k));
+      return n;
+    };
+    const rows = S.plan.levels.map((l, i) => [
+      td(inp(i, 'name', l.name || `Level ${i + 1}`, { type: 'text', maxlength: 40 })),
+      td(inp(i, 'mg', l.mg, { type: 'number', step: '0.001', min: 0, max: 50 })),
+      td(inp(i, 'units', l.units, { type: 'number', step: '1', min: 0, max: 100 })),
+      td(l.units != null ? `${fmt(l.units / 100, 2)} mL` : '—', 'num'),
+      td(inp(i, 'weeks', l.weeks, { type: 'number', step: '1', min: 1, max: 52 })),
+      td(delBtn(() => { if (!confirm('Remove this level?')) return; S.plan.levels.splice(i, 1); save(); renderPlanEditor(); renderAll(); }))
+    ]);
+    if (rows.length) {
+      const t = table(['Level', 'Tirzepatide mg', 'Units', { label: 'mL', num: true }, 'Weeks', ''], rows);
+      t.classList.add('plan-table');
+      host.append(el('div', { class: 'table-wrap' }, t));
+    } else host.append(el('p', { class: 'empty', text: 'No plan yet. Add a level for each step on your prescription.' }));
+    const vial = el('input', { type: 'number', step: '0.1', min: '0.1', max: '10', 'aria-label': 'Vial size in mL' });
+    vial.value = S.plan.vialMl;
+    vial.addEventListener('change', () => { S.plan.vialMl = num(vial.value, 0.1, 10) ?? 1; save(); renderAll(); });
+    host.append(el('div', { class: 'actions' },
+      el('button', { type: 'button', class: 'btn ghost small', onclick: () => {
+        S.plan.levels.push({ name: `Level ${S.plan.levels.length + 1}`, mg: null, units: null, weeks: 4 });
+        save(); renderPlanEditor(); renderAll();
+      } }, '+ Add level'),
+      el('label', { class: 'check' }, 'Vial size (mL)', vial)));
   }
 
   // ---------- render: weight ----------
@@ -704,8 +910,15 @@
     if (w.length > 1) { const ch = num(w[w.length - 1].weight) - num(w[0].weight); L.push(`Last 4 weeks: ${ch > 0 ? '+' : ''}${fmt(ch)} ${u}`); }
     const inj = injSorted().filter(inR);
     L.push('', 'Doses:');
-    if (inj.length) inj.forEach((x) => L.push(`- ${fmtDate(x.date)}: ${fmt(num(x.dose), 2)} mg${x.amount ? ' (' + x.amount + ')' : ''}${x.site ? ', ' + x.site : ''}${x.notes ? ', ' + x.notes : ''}`));
+    if (inj.length) inj.forEach((x) => L.push(`- ${fmtDate(x.date)}: ${doseLabel(x.dose)}${injUnits(x) != null ? ', ' + unitsText(injUnits(x)) : ''}${x.site ? ', ' + x.site : ''}${x.notes ? ', ' + x.notes : ''}`));
     else L.push('- none logged');
+    const c = stepUpCheck();
+    if (c) {
+      const yn = (ok) => (ok === true ? 'yes' : ok === false ? 'no' : 'not enough data');
+      L.push('', `Step-up check (current ${doseLabel(c.cur.dose)}, ${c.cur.count} of ${c.need} weeks):`);
+      L.push(`- No side effects since this dose started: ${yn(c.seOk)}`);
+      L.push(`- Weight loss under 1.5%/week: ${yn(c.rateOk)}${c.rate != null ? ' (' + fmt(c.rate, 2) + '%/week)' : ''}`);
+    }
     const ck = S.checkins.filter(inR);
     L.push('', `Side effects (${plural(ck.length, 'check-in')}, 0 = none, 3 = severe):`);
     if (ck.length) {
@@ -781,11 +994,18 @@
       if (!isDate(v.date)) return bad('Please pick a date.');
       if (dose == null) return bad('Please enter a valid dose in mg.');
       const prev = injSorted().filter((x) => x.date <= v.date).pop();
-      if (prev && prev.date !== v.date && diffDays(prev.date, v.date) < 3 &&
-        !confirm('This is less than 3 days after your previous logged dose. Label guidance says doses should be at least 3 days apart. Save anyway?')) return;
-      S.injections.push({ id: uid(), date: v.date, time: str(v.time, 5), dose, amount: str(v.amount, 40), site: SITES.includes(v.site) ? v.site : '', notes: str(v.notes, 300) });
+      if (prev && diffDays(prev.date, v.date) < 3 &&
+        !confirm(prev.date === v.date ? 'You already logged a dose on this date. Save another one?' : 'This is less than 3 days after your previous logged dose. Save anyway?')) return;
+      const units = num(v.units, 0, 100);
+      const lv = levelFor(dose);
+      if (lv && lv.units != null && units != null && Math.abs(lv.units - units) > 0.5 &&
+        !confirm(`Your plan says ${fmt(lv.units, 1)} units for ${doseLabel(dose)}, but you entered ${fmt(units, 1)}. Save anyway?`)) return;
+      S.injections.push({ id: uid(), date: v.date, time: str(v.time, 5), dose, units, site: SITES.includes(v.site) ? v.site : '', notes: str(v.notes, 300) });
+      if (v.newVial === 'on') S.vials.push({ id: uid(), date: v.date });
       save(); renderAll(); resetInjectionForm(); toast('Dose logged 💉');
     });
+    $('#inj-level').addEventListener('change', (e) => { if (e.target.value !== '') applyLevel(Number(e.target.value)); });
+    $('#inj-units').addEventListener('input', updateMl);
 
     $('#form-weight').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -932,7 +1152,7 @@
         if (!data || typeof data !== 'object' || !data.profile) return bad('That file doesn\'t look like a tracker backup.');
         if (!confirm('Replace ALL current data with this backup?')) return;
         S = normalize(data);
-        save(); fillProfileForm(); fillRxForm(); resetInjectionForm(); renderAll(); toast('Backup restored');
+        save(); fillProfileForm(); fillRxForm(); renderPlanEditor(); resetInjectionForm(); renderAll(); toast('Backup restored');
       };
       reader.readAsText(file);
     });
@@ -940,7 +1160,7 @@
       if (!confirm('Erase ALL tracker data in this browser? Export a backup first if you might want it.')) return;
       if (!confirm('Are you sure? This cannot be undone.')) return;
       S = defaults();
-      save(); fillProfileForm(); fillRxForm(); resetInjectionForm(); renderAll(); toast('All data erased');
+      save(); fillProfileForm(); fillRxForm(); renderPlanEditor(); resetInjectionForm(); renderAll(); toast('All data erased');
     });
   }
 
@@ -961,6 +1181,7 @@
     buildLibrary();
     fillProfileForm();
     fillRxForm();
+    renderPlanEditor();
     resetInjectionForm();
     $('#form-food').meal.value = guessMeal();
     renderAll();

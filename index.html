@@ -11,8 +11,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My Journey">
 <title>My Tirzepatide Journey</title>
-<link rel="stylesheet" href="styles.css?v=2">
-<script src="app.js?v=2" defer></script>
+<link rel="stylesheet" href="styles.css?v=5">
+<script src="app.js?v=5" defer></script>
 </head>
 <body>
 <header class="app-header">
@@ -73,14 +73,20 @@
     <form id="form-injection" class="form-grid" autocomplete="off">
       <label>Date<input type="date" name="date" required></label>
       <label>Time<input type="time" name="time"></label>
-      <label>Dose (mg)<input type="number" name="dose" step="0.25" min="0" max="30" list="dose-list" required></label>
-      <label>Amount drawn <span class="hint">(as on your label, e.g. "25 units")</span><input type="text" name="amount" maxlength="40"></label>
+      <label>Plan level<select name="level" id="inj-level"></select></label>
+      <label>Tirzepatide dose (mg)<input type="number" name="dose" step="0.001" min="0" max="30" list="dose-list" required></label>
+      <label>Units drawn <span class="hint" id="inj-ml">(U-100 syringe)</span><input type="number" name="units" id="inj-units" step="1" min="0" max="100"></label>
       <label>Injection site<select name="site" id="inj-site"></select></label>
+      <label class="check span-2"><input type="checkbox" name="newVial"> I opened a new vial for this dose</label>
       <label class="span-2">Notes / how it went<input type="text" name="notes" maxlength="300" placeholder="e.g. Mild nausea next day, felt full quickly"></label>
       <div class="actions span-2"><button type="submit" class="btn">Save dose</button><span id="inj-site-hint" class="hint"></span></div>
     </form>
-    <datalist id="dose-list"><option value="2.5"><option value="5"><option value="7.5"><option value="10"><option value="12.5"><option value="15"></datalist>
-    <p class="note">Log exactly what your Fridays prescription says. Compounded medicine can come in different strengths, so "units" don't always mean the same mg.</p>
+    <datalist id="dose-list"></datalist>
+    <p class="note">Always draw exactly what your prescription label says. On a U-100 insulin syringe, 100 units = 1 mL, so 21 units = 0.21 mL. Set up your levels in Settings → My titration plan, and the right units fill in automatically.</p>
+  </div>
+  <div class="grid-2">
+    <div class="card"><h2>Ready to step up?</h2><div id="uptitrate"></div></div>
+    <div class="card"><h2>Current vial</h2><div id="vial-info"></div></div>
   </div>
   <div class="card"><h2>Dose history by level</h2><div id="dose-levels"></div></div>
   <div class="card"><h2>All injections</h2><div id="inj-list" class="table-wrap"></div></div>
@@ -157,7 +163,8 @@
         <li><b>Plate method:</b> ½ non-starchy veg · ¼ protein · ¼ smart carbs (beans, whole grains, fruit).</li>
         <li><b>Hydrate between meals.</b> Sip all day. Big gulps with meals can make nausea worse.</li>
         <li><b>Go easy on</b> greasy and fried food, very sweet food, alcohol and fizzy drinks, especially in the 1–3 days after a dose.</li>
-        <li><b>Fiber + water + walking</b> help with constipation. Add fiber gradually.</li>
+        <li><b>Fiber (30 g) + water (64 oz+) + walking</b> help with constipation. Add fiber gradually.</li>
+        <li>Take a <b>daily multivitamin</b>, since you'll be eating less.</li>
         <li>Don't lie down for 2–3 hours after eating if you have reflux.</li>
       </ul>
     </div>
@@ -322,7 +329,7 @@
         <label>Event<select name="type">
           <option>Provider check-in</option><option>Message to care team</option><option>Dose change approved</option><option>Order placed</option><option>Shipped</option><option>Delivered</option><option>Labs</option><option>Other</option>
         </select></label>
-        <label class="span-2">Notes<input type="text" name="notes" maxlength="300" placeholder="e.g. Approved to move to 5 mg on next dose"></label>
+        <label class="span-2">Notes<input type="text" name="notes" maxlength="300" placeholder="e.g. Approved to move to Level 2"></label>
         <div class="actions span-2"><button type="submit" class="btn">Add</button></div>
       </form>
       <div id="event-list" class="table-wrap"></div>
@@ -333,7 +340,7 @@
     <div class="card">
       <h2>Questions for my provider</h2>
       <form id="form-question" class="inline-form" autocomplete="off">
-        <input type="text" name="text" maxlength="300" required placeholder="e.g. Can I stay on 2.5 mg one more month?">
+        <input type="text" name="text" maxlength="300" required placeholder="e.g. Can I stay on Level 1 one more month?">
         <button type="submit" class="btn">Add</button>
       </form>
       <ul id="question-list" class="checklist"></ul>
@@ -349,56 +356,83 @@
 
 <!-- ============ GUIDE ============ -->
 <section id="tab-guide" class="tab" hidden>
-  <div class="banner">This is general information taken from the FDA prescribing information for tirzepatide (Zepbound/Mounjaro). It isn't medical advice. Your Fridays prescription and care team come first, and compounded plans may use different doses or units.</div>
+  <div class="banner">This guide combines the patient instructions Fridays/OpenLoop gives for compounded tirzepatide with the FDA label for brand-name tirzepatide (Zepbound/Mounjaro). It isn't medical advice. Your own prescription label and care team come first. For questions about dosing, side effects or storage, call the pharmacist at the number on your label.</div>
 
   <details class="card" open>
     <summary>Taking your weekly dose</summary>
     <ul class="tight">
       <li>Inject once a week on the same day, at any time of day, with or without food.</li>
-      <li>You can move your injection day if there are <b>at least 3 days (72 hours)</b> between two doses.</li>
-      <li><b>Missed a dose?</b> Take it as soon as you can if it's within <b>4 days (96 hours)</b> of the missed dose. If more than 4 days have passed, skip it and take your next dose on your normal day. Check with your care team if you're unsure.</li>
-      <li>Follow the storage instructions on your pharmacy label. Compounded vials are usually kept in the refrigerator.</li>
-    </ul>
-  </details>
-
-  <details class="card">
-    <summary>Typical dose steps (brand-name schedule)</summary>
-    <ul class="tight">
-      <li>Start at <b>2.5 mg weekly for 4 weeks</b>. This starting dose is mainly to help your body adjust.</li>
-      <li>Then go to 5 mg. Further increases are 2.5 mg at a time, after <b>at least 4 weeks</b> on the current dose (7.5 → 10 → 12.5 → 15 mg max).</li>
-      <li>Lots of people stay on a lower dose for longer if it's working or side effects are hard. Your provider decides the pace, so log a "Dose change approved" event in the Fridays tab.</li>
-    </ul>
-  </details>
-
-  <details class="card">
-    <summary>Injection sites &amp; rotation</summary>
-    <ul class="tight">
-      <li>Stomach (at least 2 inches from your belly button), front of your thighs, or the back of your upper arms (easier with someone helping).</li>
-      <li>Use a different spot each week. The Doses tab suggests the next site in your rotation.</li>
-      <li>Avoid skin that's bruised, tender, red, hard or scarred.</li>
-    </ul>
-  </details>
-
-  <details class="card">
-    <summary>Common side effects &amp; what helps</summary>
-    <p>The most common are nausea, diarrhea, constipation, vomiting, indigestion or reflux, stomach pain, tiredness and injection-site reactions. Some people notice hair shedding with fast weight loss. Side effects usually show up most after starting or raising the dose, then ease off.</p>
-    <ul class="tight">
-      <li><b>Nausea:</b> eat smaller meals, eat slowly, choose bland foods, avoid grease, try ginger, and stop at the first sign of fullness.</li>
-      <li><b>Constipation:</b> drink water, add fiber gradually, walk daily, and ask your provider about a stool softener or fiber supplement.</li>
-      <li><b>Diarrhea or vomiting:</b> replace fluids and electrolytes. Being dehydrated can stress your kidneys.</li>
-      <li><b>Fatigue:</b> eat enough protein, drink fluids and get enough sleep. Make workouts lighter on rough days.</li>
+      <li><b>Draw exactly the units on your label.</b> On a U-100 syringe, 100 units = 1 mL.</li>
+      <li><b>Missed a dose?</b> Brand-label guidance: take it within 4 days (96 hours), or skip it if more than 4 days have passed. For your compounded medicine, check with the pharmacist or Fridays.</li>
+      <li><b>Missed more than 2 weeks?</b> Contact your provider before restarting, because your dose may need to change.</li>
+      <li>Keep at least 3 days between doses if you move your injection day.</li>
     </ul>
   </details>
 
   <details class="card" open>
-    <summary>Contact your care team or get urgent help if…</summary>
+    <summary>Your vial: storage &amp; discard</summary>
     <ul class="tight">
-      <li>You have <b>severe stomach pain that won't go away</b>, with or without vomiting (it can spread to your back). This can be a sign of pancreatitis.</li>
+      <li><b>Throw the vial away 28 days after the first puncture</b>, even if there's medicine left. The Doses tab tracks this when you tick "opened a new vial".</li>
+      <li>Keep it in the refrigerator, in its original carton, away from light. <b>Don't freeze it</b>, and don't use it if it has been frozen.</li>
+      <li>Check that the label matches your prescribed dose before every draw.</li>
+    </ul>
+  </details>
+
+  <details class="card">
+    <summary>How to inject (Fridays steps)</summary>
+    <ol class="tight">
+      <li>Wash your hands. Check the label, then take the lid off the vial and wipe the rubber top with alcohol.</li>
+      <li>Pull the plunger back to the 20 mark (0.2 mL) to fill the syringe with air. Push the needle through the rubber top and inject the air into the vial.</li>
+      <li>Turn the vial upside down and draw your prescribed units. Tap out any bubbles and push them back into the vial.</li>
+      <li>Choose a site at least 1.5 inches from last week's. Clean it with alcohol and let it dry.</li>
+      <li>Pinch a 2-inch fold of skin and insert the needle at a 45–90° angle. Push the plunger in slowly and fully.</li>
+      <li>Pull the needle out and hold an alcohol pad on the spot without rubbing.</li>
+    </ol>
+    <p class="note">Sites: stomach (at least 2 inches from your belly button), front of the thighs, or back of the upper arms. Fridays notes that <b>injecting in the thigh</b> may help with nausea. If the injection site gets irritated, take the vial out of the fridge 10 minutes before injecting.</p>
+  </details>
+
+  <details class="card">
+    <summary>Dose steps &amp; stepping up</summary>
+    <ul class="tight">
+      <li>Compounded plans use their own levels. Each level is usually taken for <b>at least 4 weeks</b>.</li>
+      <li><b>Fridays self-step-up rule:</b> you may move to your next level after 4 weeks only if <b>all</b> of these are true:
+        <ul>
+          <li>Nothing has changed in your medical, social or surgical history since your last visit</li>
+          <li>You've had no side effects</li>
+          <li>You're losing <b>less than 1.5% of your body weight per week</b>. For example, 200 → 196 lb in 4 weeks is 0.5%/week, so step up. 200 → 184 lb is 2%/week, so don't.</li>
+        </ul>
+      </li>
+      <li>The Doses tab checks these for you from your weigh-ins and check-ins. Only you can confirm the medical-history point.</li>
+      <li>Once you reach a <b>BMI of 25</b>, your provider will talk with you about a maintenance dose, lowering the dose, or stopping.</li>
+      <li>Brand-name schedule, for comparison: 2.5 mg for 4 weeks, then up 2.5 mg at a time to a maximum of 15 mg.</li>
+    </ul>
+  </details>
+
+  <details class="card">
+    <summary>Side effects &amp; what helps</summary>
+    <p>The most common are nausea, constipation, diarrhea, reflux or burping, tiredness and injection-site reactions. They're usually worst after you start and after each step up.</p>
+    <ul class="tight">
+      <li><b>Constipation:</b> aim for 30 g of fiber and at least 64 oz (8 cups) of water a day. A fiber supplement (Metamucil, Benefiber) can help. If it's severe, Fridays' handout lists stool softeners or laxatives (Colace, senna, MiraLAX). If it continues anyway, stop the medicine and tell your provider.</li>
+      <li><b>Nausea or heartburn:</b> avoid fried, fatty and sugary food. Eat slowly and keep meals small, up to 6 mini-meals a day. Choose bland foods and clear or ice-cold drinks. Smelling an alcohol pad may help. Try injecting in your thigh.</li>
+      <li><b>Burping:</b> Gas-X (simethicone).</li>
+      <li><b>Diarrhea:</b> keep drinking fluids. Pepto-Bismol can help (it turns stool dark). If it lasts more than about 2 days, try Imodium as directed.</li>
+      <li><b>Fatigue:</b> eat enough protein, drink fluids and sleep well. Your blend already includes B12.</li>
+      <li><b>Injection-site reaction:</b> use hydrocortisone cream (Cortaid), and let the vial warm for 10 minutes before injecting.</li>
+      <li><b>Zofran (ondansetron):</b> if it's prescribed, tell your provider about your other medicines. It can interact with some antidepressants, antibiotics and others.</li>
+    </ul>
+  </details>
+
+  <details class="card" open>
+    <summary>Get help right away if…</summary>
+    <ul class="tight">
+      <li>You have <b>severe stomach pain that won't go away</b>, with or without vomiting, which may spread to your back. This can be a sign of pancreatitis.</li>
       <li>You have <b>upper-right belly pain, fever, yellow skin or eyes, or clay-colored stools</b>. These can be signs of a gallbladder problem.</li>
-      <li>You <b>can't keep fluids down</b> or have signs of dehydration (very little urine, dizziness).</li>
+      <li>Severe constipation or nausea comes with bad stomach pain. Fridays says to get in-person care.</li>
+      <li>You <b>can't keep fluids down</b> or have signs of dehydration.</li>
+      <li>You have <b>sudden, painless vision loss or other vision changes in one eye</b>. Go to emergency care.</li>
       <li>You have <b>swelling of the face, lips or throat, trouble breathing</b>, or a severe rash. Call emergency services.</li>
       <li>You notice <b>a lump or swelling in your neck, hoarseness, or trouble swallowing</b>.</li>
-      <li>You feel <b>shaky, sweaty or confused</b> (low blood sugar), especially if you take diabetes medicine.</li>
+      <li>You have agitation, confusion, a fast heartbeat, fever, tremors or stiff muscles, especially with Zofran or antidepressants. These are signs of serotonin syndrome, so get emergency care.</li>
       <li>You have mood changes or thoughts of self-harm.</li>
     </ul>
   </details>
@@ -406,21 +440,25 @@
   <details class="card">
     <summary>Good to know</summary>
     <ul class="tight">
-      <li><b>Birth control pills:</b> tirzepatide can make them less effective. The label advises switching to a non-pill method, or adding a backup method, for 4 weeks after you start and for 4 weeks after each dose increase. Ask your provider.</li>
-      <li>Tell your provider if you're pregnant, planning a pregnancy or breastfeeding.</li>
-      <li><b>Before any surgery or procedure with sedation or anesthesia</b>, tell the doctor you take a GLP-1/GIP medicine, because of the risk of stomach contents getting into the lungs.</li>
-      <li>Tell your provider about all your medicines. Slower stomach emptying can change how some oral medicines are absorbed.</li>
+      <li><b>Birth control:</b> if you take birth control pills, switch to a non-pill method or add a barrier method for <b>4 weeks after you start, and for 4 weeks after each step up</b>.</li>
+      <li>Don't take it if you're pregnant, breastfeeding, or planning a pregnancy. Tell your provider right away if that changes.</li>
+      <li><b>Before any surgery or procedure with anesthesia or sedation</b>, tell the doctors you're on this medicine, because of the risk of stomach contents getting into the lungs.</li>
+      <li>Tell your primary care doctor and all your providers that you're in this program. Some medicines may need to change.</li>
+      <li><b>Labs:</b> CMP, TSH, A1C and a lipid panel are recommended, and in some cases they're required before you can step up. Results from within the last 24 months are accepted.</li>
+      <li>Take a <b>daily multivitamin</b>. Fridays recommends it because you'll eat less.</li>
+      <li>Follow-up visits happen every 1–2 months and are needed to keep your prescription going.</li>
+      <li>Compounded medicines aren't FDA-approved. Fridays says its pharmacy uses pharmaceutical-grade ingredients and third-party testing.</li>
     </ul>
   </details>
 
   <details class="card">
     <summary>Nutrition &amp; movement targets</summary>
     <ul class="tight">
-      <li><b>Protein:</b> many clinicians suggest about 1.0–1.5 g per kg of <i>goal</i> body weight per day (roughly 0.45–0.7 g per lb). Ask Fridays for your personal target and set it in Settings.</li>
-      <li><b>Fiber:</b> 25–30 g a day, increased gradually.</li>
-      <li><b>Fluids:</b> about 8–12 cups a day. You'll need more on hot days, workout days, or with diarrhea.</li>
-      <li><b>Strength training</b> 2–3 times a week helps keep your muscle while you lose weight.</li>
-      <li>Very low intake for a long time isn't the goal. If you regularly can't eat enough, tell your provider.</li>
+      <li><b>Balanced meals:</b> include protein, fiber and carbs at each meal. A Registered Dietitian can help you choose an approach.</li>
+      <li><b>Protein:</b> many clinicians suggest about 1.0–1.5 g per kg of <i>goal</i> body weight per day. Set your target in Settings.</li>
+      <li><b>Fiber:</b> 30 g a day, increased gradually. <b>Water:</b> at least 64 oz (8 cups) a day.</li>
+      <li><b>Strength training</b> 2–3 times a week to keep your muscle. Your blend's glycine is meant to help with this too, but lifting matters most.</li>
+      <li>Build habits you can keep after the medicine. Celebrate progress beyond the scale.</li>
     </ul>
   </details>
 </section>
@@ -447,6 +485,12 @@
       <div class="actions span-3"><button type="submit" class="btn">Save profile</button><span id="profile-saved" class="hint"></span></div>
     </form>
     <p class="note">Pick your units before you start logging. Changing them later won't convert numbers you've already saved.</p>
+  </div>
+
+  <div class="card">
+    <h2>My titration plan</h2>
+    <p class="note">Copy each level from your prescription: the tirzepatide dose in mg, the units to draw, and how many weeks to stay at that level. The Doses tab uses this to fill in your units and run the step-up check.</p>
+    <div id="plan-editor"></div>
   </div>
 
   <div class="card">
