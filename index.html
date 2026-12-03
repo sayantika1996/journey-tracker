@@ -11,8 +11,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My Journey">
 <title>My Tirzepatide Journey</title>
-<link rel="stylesheet" href="styles.css?v=5">
-<script src="app.js?v=5" defer></script>
+<link rel="stylesheet" href="styles.css?v=6">
+<script src="app.js?v=6" defer></script>
 </head>
 <body>
 <header class="app-header">
@@ -136,11 +136,14 @@
         </select></label>
         <label>Food<input type="text" name="item" maxlength="120" required placeholder="e.g. Greek yogurt + berries"></label>
         <label>Protein (g)<input type="number" name="protein" step="0.5" min="0" max="300"></label>
-        <label>Calories<input type="number" name="calories" step="1" min="0" max="5000"></label>
         <label>Fiber (g)<input type="number" name="fiber" step="0.5" min="0" max="100"></label>
+        <label>Calories<input type="number" name="calories" step="1" min="0" max="5000"></label>
+        <label>Carbs (g)<input type="number" name="carbs" step="0.5" min="0" max="600"></label>
+        <label>Fat (g)<input type="number" name="fat" step="0.5" min="0" max="300"></label>
         <label>Notes<input type="text" name="notes" maxlength="200" placeholder="e.g. Only ate half"></label>
         <div class="actions span-2"><button type="submit" class="btn">Add to day</button></div>
       </form>
+      <p class="note">Only protein matters every day. Your dietitian suggests logging everything 2–3 days a week to learn your patterns. Cronometer is the app she recommends for full detail.</p>
     </div>
     <div class="card">
       <h2>Food log</h2>
@@ -149,47 +152,75 @@
   </div>
 
   <div class="card">
+    <h2>Fridays sample menus</h2>
+    <p class="note">These three days come from your dietitian's menu sheet. Protein and fiber are the sheet's estimates. Tap <b>+</b> to log a meal on the day shown above, then adjust it if your portion was different.</p>
+    <div id="sample-menus" class="grid-3"></div>
+  </div>
+
+  <div class="card">
     <h2>Quick-add food library</h2>
-    <p class="note">These are rough values per serving. Check the labels on what you buy. Tap <b>+</b> to add an item to the day shown above.</p>
+    <p class="note">Values per serving are from the Fridays protein and fiber cheat sheets where they list them, and standard nutrition data otherwise. Brand items show protein only, so check the label. Tap <b>+</b> to add.</p>
     <div id="food-library"></div>
   </div>
 
   <div class="grid-2">
     <div class="card">
-      <h2>Eating on tirzepatide</h2>
+      <h2>Core habits (Fridays)</h2>
       <ul class="tight">
-        <li><b>Protein first.</b> Eat the protein on your plate before anything else, because you'll fill up fast.</li>
-        <li><b>Small plates, slow pace.</b> Put your fork down between bites and stop at the first sign of fullness.</li>
-        <li><b>Plate method:</b> ½ non-starchy veg · ¼ protein · ¼ smart carbs (beans, whole grains, fruit).</li>
-        <li><b>Hydrate between meals.</b> Sip all day. Big gulps with meals can make nausea worse.</li>
-        <li><b>Go easy on</b> greasy and fried food, very sweet food, alcohol and fizzy drinks, especially in the 1–3 days after a dose.</li>
-        <li><b>Fiber (30 g) + water (64 oz+) + walking</b> help with constipation. Add fiber gradually.</li>
-        <li>Take a <b>daily multivitamin</b>, since you'll be eating less.</li>
-        <li>Don't lie down for 2–3 hours after eating if you have reflux.</li>
+        <li><b>Eat 3 meals a day.</b> Don't skip meals or fast, even when you aren't hungry.</li>
+        <li><b>Eat something within 2 hours of waking.</b></li>
+        <li><b>Get 20–30 g protein per meal</b>, and eat it first.</li>
+        <li><b>Build each meal from</b> protein + non-starchy veg + a carb (about ½ cup) + optional fat.</li>
+        <li><b>Snacks:</b> at least 2 food groups, starting with a protein, e.g. Greek yogurt + berries, egg + crackers, string cheese + apple, protein shake + rice cake, turkey + grapes.</li>
+        <li><b>Add one high-fiber food</b> to at least one meal, and walk after meals when you can.</li>
+        <li><b>Nutrition by addition:</b> ask what you can add (chia or flax, frozen veg, chickpeas or edamame, greens, canned fish), not what to cut.</li>
+        <li><b>Cravings:</b> pair them with protein or fiber, e.g. ice cream + pumpkin seeds, chips + cottage cheese, chocolate + peanut butter.</li>
+        <li>Take a <b>daily multivitamin</b>.</li>
       </ul>
     </div>
     <div class="card">
-      <h2>Meal ideas</h2>
-      <h3>Breakfast</h3>
+      <h2>Hunger scale (0–10)</h2>
+      <p>0 = starving · 5 = neither hungry nor full · 10 = stuffed</p>
       <ul class="tight">
-        <li>Greek yogurt with berries and chia (about 20 g protein)</li>
-        <li>Egg-white veggie scramble with 1 toast (about 25 g)</li>
-        <li>Besan or moong chilla stuffed with paneer (about 20 g)</li>
+        <li><b>Start eating around 3–4</b>, when you're lightly hungry.</li>
+        <li><b>Stop around 6–7</b>, when you're satisfied but not full.</li>
+        <li>If you don't feel hunger, eat on a schedule <b>every 4–5 hours</b>.</li>
+        <li>Check in halfway through each meal.</li>
+        <li>Hunger or "food noise" often comes back <b>1–2 days before your next shot</b>. That's normal; stick to your routine.</li>
       </ul>
-      <h3>Lunch / dinner</h3>
+      <h3>Portions by hand</h3>
       <ul class="tight">
-        <li>Chicken or tofu tikka with a big salad and a little raita</li>
-        <li>Dal with sautéed veg and a small portion of rice or 1 roti</li>
-        <li>Salmon or shrimp with roasted vegetables</li>
-        <li>Tuna or chicken lettuce wraps</li>
+        <li><b>Fist</b> = 1–1½ cups (pasta, beans, yogurt)</li>
+        <li><b>Palm</b> = 5–8 oz protein (a deck of cards = 3 oz)</li>
+        <li><b>Cupped hand</b> = ¼–⅓ cup (nuts)</li>
+        <li><b>Whole thumb</b> = 1 oz or 2 tbsp (cheese, nut butter)</li>
+        <li><b>Thumb tip</b> = 1 tsp (sauce, seeds)</li>
       </ul>
-      <h3>Snacks</h3>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>Hydration</h2>
       <ul class="tight">
-        <li>Cottage cheese with fruit · string cheese · edamame · roasted chana · protein shake</li>
+        <li><b>Aim for at least half your body weight in ounces</b> (e.g. 160 lb → 80 oz = 10 cups). The tracker counts 8 oz cups, and the <b>Suggest</b> button next to the water target in Settings does the math for you.</li>
+        <li><b>Sip all day</b> instead of chugging. Keep water within reach.</li>
+        <li><b>Around meals:</b> stop drinking 30 minutes before, and wait 30 minutes after. Skip fizzy drinks near meals.</li>
+        <li><b>For flavor:</b> citrus, cucumber, mint, ginger, sugar-free drink mixes or electrolytes.</li>
       </ul>
-      <h3>Rough nausea day</h3>
+    </div>
+    <div class="card">
+      <h2>Fiber</h2>
       <ul class="tight">
-        <li>Bone broth, ginger tea, crackers with string cheese, plain yogurt, a protein shake sipped slowly, toast</li>
+        <li><b>Increase it slowly</b>, always drink extra water with it, and include some at every meal.</li>
+        <li><b>Top sources:</b> chia (10 g per 2 tbsp), raspberries (8 g per cup), lentils (7–8 g per ½ cup), black beans, chickpeas, pear, avocado, oats, high-fiber wraps.</li>
+        <li><b>Supplements</b> can fill the gap: psyllium husk (7 g per 2 tbsp) or Benefiber gummies (6 g per 3).</li>
+        <li><b>Diarrhea?</b> Oats, chia or flax can help bind stool. Choose bland foods like banana, rice, toast and applesauce.</li>
+      </ul>
+      <h3>More ideas</h3>
+      <ul class="tight">
+        <li>Paneer or tofu tikka salad · dal with veg and ½ cup rice or 1 roti · besan or moong chilla with paneer · roasted chana · chickpea feta salad</li>
+        <li><b>Rough nausea day:</b> bone broth, ginger or mint tea, crackers with string cheese, plain yogurt, a protein shake sipped slowly</li>
       </ul>
     </div>
   </div>
@@ -222,8 +253,9 @@
       <div id="workout-week"></div>
       <h3>Weekly targets</h3>
       <ul class="tight">
-        <li><b>Strength 2–3×/week</b> on non-back-to-back days. This is the most important part for keeping muscle while you lose weight.</li>
-        <li><b>Walking:</b> start from your usual step count and add about 1,000 steps a day each week until you reach your step goal.</li>
+        <li><b>Strength at least 2×/week</b> (Fridays), on non-back-to-back days. Bodyweight moves, bands or light dumbbells all work. This is the key to keeping muscle while you lose weight.</li>
+        <li><b>Steps:</b> at least 5,000 a day (Fridays). Short walks after meals count. Once that's easy, add about 1,000 a week.</li>
+        <li><b>Guided workouts:</b> Fridays offers a free beginner strength program in the SESH app. The access details are in your nutrition guide.</li>
         <li><b>Cardio:</b> work up to about 150 minutes a week of moderate cardio, where you can talk but not sing.</li>
       </ul>
     </div>
@@ -417,6 +449,8 @@
       <li><b>Burping:</b> Gas-X (simethicone).</li>
       <li><b>Diarrhea:</b> keep drinking fluids. Pepto-Bismol can help (it turns stool dark). If it lasts more than about 2 days, try Imodium as directed.</li>
       <li><b>Fatigue:</b> eat enough protein, drink fluids and sleep well. Your blend already includes B12.</li>
+      <li><b>Reflux:</b> wait at least 2 hours before lying down after eating. Limit acidic foods (tomato, orange, coffee first thing), fizzy drinks, spicy food and late-night snacks. Avoid citrus on an empty stomach.</li>
+      <li><b>Appetite coming back</b> 1–2 days before your next shot is normal; it's the medicine wearing off. Keep your routine: protein first, balanced meals.</li>
       <li><b>Injection-site reaction:</b> use hydrocortisone cream (Cortaid), and let the vial warm for 10 minutes before injecting.</li>
       <li><b>Zofran (ondansetron):</b> if it's prescribed, tell your provider about your other medicines. It can interact with some antidepressants, antibiotics and others.</li>
     </ul>
@@ -455,9 +489,10 @@
     <summary>Nutrition &amp; movement targets</summary>
     <ul class="tight">
       <li><b>Balanced meals:</b> include protein, fiber and carbs at each meal. A Registered Dietitian can help you choose an approach.</li>
-      <li><b>Protein:</b> many clinicians suggest about 1.0–1.5 g per kg of <i>goal</i> body weight per day. Set your target in Settings.</li>
-      <li><b>Fiber:</b> 30 g a day, increased gradually. <b>Water:</b> at least 64 oz (8 cups) a day.</li>
-      <li><b>Strength training</b> 2–3 times a week to keep your muscle. Your blend's glycine is meant to help with this too, but lifting matters most.</li>
+      <li><b>Protein:</b> 20–30 g per meal. Your daily target comes from your dietitian; set it in Settings.</li>
+      <li><b>Fiber:</b> about 25–30 g a day, increased gradually. <b>Water:</b> at least half your body weight in ounces.</li>
+      <li><b>Movement:</b> at least 5,000 steps a day, plus strength training at least 2 times a week to keep your muscle. Your blend's glycine is meant to help too, but lifting matters most.</li>
+      <li><b>Dietitian check-ins</b> about every 4 weeks to adjust your targets. You can message your dietitian in the Fridays chat between sessions.</li>
       <li>Build habits you can keep after the medicine. Celebrate progress beyond the scale.</li>
     </ul>
   </details>
@@ -479,9 +514,11 @@
       </select></label>
       <label>Protein target (g/day)<span class="with-btn"><input type="number" name="proteinTarget" min="0" max="400"><button type="button" class="btn ghost small" id="btn-suggest-protein" title="1.2 g per kg of goal weight">Suggest</button></span></label>
       <label>Fiber target (g/day)<input type="number" name="fiberTarget" min="0" max="100"></label>
-      <label>Water target (cups/day)<input type="number" name="waterTarget" min="0" max="30"></label>
+      <label>Water target (8 oz cups/day)<span class="with-btn"><input type="number" name="waterTarget" min="0" max="30"><button type="button" class="btn ghost small" id="btn-suggest-water" title="Half your body weight in ounces">Suggest</button></span></label>
       <label>Step goal (per day)<input type="number" name="stepGoal" min="0" max="50000" step="500"></label>
       <label>Calorie target <span class="hint">(optional)</span><input type="number" name="calorieTarget" min="0" max="6000"></label>
+      <label>Carb target (g) <span class="hint">(optional)</span><input type="number" name="carbTarget" min="0" max="600"></label>
+      <label>Fat target (g) <span class="hint">(optional)</span><input type="number" name="fatTarget" min="0" max="300"></label>
       <div class="actions span-3"><button type="submit" class="btn">Save profile</button><span id="profile-saved" class="hint"></span></div>
     </form>
     <p class="note">Pick your units before you start logging. Changing them later won't convert numbers you've already saved.</p>

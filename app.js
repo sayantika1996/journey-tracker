@@ -11,37 +11,88 @@
   const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Shake / drink'];
   const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
+  // p = protein g, k = kcal, c = carbs g, f = fat g, fb = fiber g; null = unknown (check label)
   const FOODS = [
-    { g: 'Protein: meat, fish & eggs', name: 'Chicken breast, cooked', serving: '4 oz (113 g)', protein: 35, calories: 185, fiber: 0 },
-    { g: 'Protein: meat, fish & eggs', name: 'Salmon, cooked', serving: '4 oz (113 g)', protein: 25, calories: 230, fiber: 0 },
-    { g: 'Protein: meat, fish & eggs', name: 'Shrimp, cooked', serving: '4 oz (113 g)', protein: 27, calories: 115, fiber: 0 },
-    { g: 'Protein: meat, fish & eggs', name: 'Tuna, canned in water, drained', serving: '1 can (~4 oz)', protein: 26, calories: 110, fiber: 0 },
-    { g: 'Protein: meat, fish & eggs', name: 'Eggs, large', serving: '2 eggs', protein: 12, calories: 145, fiber: 0 },
-    { g: 'Protein: meat, fish & eggs', name: 'Liquid egg whites', serving: '1 cup', protein: 26, calories: 125, fiber: 0 },
-    { g: 'Protein: vegetarian', name: 'Paneer', serving: '100 g', protein: 18, calories: 290, fiber: 0 },
-    { g: 'Protein: vegetarian', name: 'Tofu, firm', serving: '100 g', protein: 17, calories: 145, fiber: 2 },
-    { g: 'Protein: vegetarian', name: 'Edamame, shelled', serving: '1 cup', protein: 18, calories: 190, fiber: 8 },
-    { g: 'Protein: vegetarian', name: 'Lentils / dal, cooked', serving: '1 cup', protein: 18, calories: 230, fiber: 16 },
-    { g: 'Protein: vegetarian', name: 'Chickpeas / chana, cooked', serving: '1 cup', protein: 15, calories: 270, fiber: 12 },
-    { g: 'Protein: vegetarian', name: 'Kidney beans / rajma, cooked', serving: '1 cup', protein: 15, calories: 225, fiber: 11 },
-    { g: 'Protein: vegetarian', name: 'Soya chunks, dry', serving: '30 g (~½ cup)', protein: 16, calories: 105, fiber: 4 },
-    { g: 'Protein: vegetarian', name: 'Besan chilla (little oil)', serving: '1 (30 g besan)', protein: 7, calories: 150, fiber: 3 },
-    { g: 'Dairy & shakes', name: 'Greek yogurt, nonfat plain', serving: '¾ cup (170 g)', protein: 17, calories: 100, fiber: 0 },
-    { g: 'Dairy & shakes', name: 'Cottage cheese, 1%', serving: '1 cup', protein: 28, calories: 165, fiber: 0 },
-    { g: 'Dairy & shakes', name: 'String cheese', serving: '1 stick', protein: 7, calories: 80, fiber: 0 },
-    { g: 'Dairy & shakes', name: 'Milk, 2%', serving: '1 cup', protein: 8, calories: 120, fiber: 0 },
-    { g: 'Dairy & shakes', name: 'Soy milk, unsweetened', serving: '1 cup', protein: 7, calories: 80, fiber: 1 },
-    { g: 'Dairy & shakes', name: 'Whey protein powder', serving: '1 scoop (check label)', protein: 24, calories: 120, fiber: 0 },
-    { g: 'Dairy & shakes', name: 'Protein shake, ready-to-drink', serving: '1 bottle (check label)', protein: 30, calories: 160, fiber: 0 },
-    { g: 'Dairy & shakes', name: 'Bone broth', serving: '1 cup (check label)', protein: 9, calories: 45, fiber: 0 },
-    { g: 'Fiber, carbs & snacks', name: 'Rolled oats, dry', serving: '½ cup (40 g)', protein: 5, calories: 150, fiber: 4 },
-    { g: 'Fiber, carbs & snacks', name: 'Quinoa, cooked', serving: '1 cup', protein: 8, calories: 220, fiber: 5 },
-    { g: 'Fiber, carbs & snacks', name: 'Chia seeds', serving: '1 tbsp', protein: 2, calories: 60, fiber: 4 },
-    { g: 'Fiber, carbs & snacks', name: 'Raspberries', serving: '1 cup', protein: 1.5, calories: 65, fiber: 8 },
-    { g: 'Fiber, carbs & snacks', name: 'Apple, medium', serving: '1 apple', protein: 0.5, calories: 95, fiber: 4 },
-    { g: 'Fiber, carbs & snacks', name: 'Broccoli, cooked', serving: '1 cup', protein: 4, calories: 55, fiber: 5 },
-    { g: 'Fiber, carbs & snacks', name: 'Almonds', serving: '1 oz (~23)', protein: 6, calories: 165, fiber: 3.5 },
-    { g: 'Fiber, carbs & snacks', name: 'Peanut butter', serving: '2 tbsp', protein: 7, calories: 190, fiber: 2 }
+    ['Meat & eggs', 'Chicken breast, skinless', '3 oz cooked', 26, 130, 0, 3, 0],
+    ['Meat & eggs', 'Ground turkey', '3 oz cooked', 22, 165, 0, 9, 0],
+    ['Meat & eggs', 'Lean ground beef (95%)', '3 oz cooked', 22, 140, 0, 6, 0],
+    ['Meat & eggs', 'Pork tenderloin', '3 oz cooked', 22, 120, 0, 3, 0],
+    ['Meat & eggs', 'Deli turkey', '3 oz', 12, 90, 3, 2, 0],
+    ['Meat & eggs', 'Egg, large', '1 egg', 6, 90, 0, 5, 0],
+    ['Meat & eggs', 'Liquid egg whites', '1 cup', 26, 125, 2, 0, 0],
+    ['Meat & eggs', 'Beef jerky', '1 oz (check label)', 15, 115, 3, 2, 0],
+    ['Fish & seafood', 'Canned tuna', '3 oz', 20, 110, 0, 3, 0],
+    ['Fish & seafood', 'Salmon', '3 oz cooked', 19, 155, 0, 9, 0],
+    ['Fish & seafood', 'Shrimp', '3 oz cooked', 19, 100, 1, 1, 0],
+    ['Fish & seafood', 'Tilapia', '3 oz cooked', 22, 110, 0, 2, 0],
+    ['Dairy', 'Greek yogurt, nonfat', '6 oz', 17, 100, 6, 0, 0],
+    ['Dairy', 'Cottage cheese, low-fat', '8 oz (1 cup)', 27, 195, 8, 5, 0],
+    ['Dairy', 'String cheese', '1 stick', 7, 85, 1, 6, 0],
+    ['Dairy', 'Cheddar cheese', '1 oz', 7, 115, 0, 9, 0],
+    ['Dairy', 'Skim milk', '8 oz', 8, 85, 12, 0, 0],
+    ['Dairy', 'Paneer', '100 g', 18, 290, 3, 22, 0],
+    ['Beans & plant protein', 'Tofu', '½ cup', 10, 95, 2, 6, 1],
+    ['Beans & plant protein', 'Edamame, shelled', '½ cup', 8, 95, 7, 4, 4],
+    ['Beans & plant protein', 'Lentils / dal, cooked', '½ cup', 9, 115, 20, 0, 7.5],
+    ['Beans & plant protein', 'Black beans, cooked', '½ cup', 8, 115, 20, 0, 7.5],
+    ['Beans & plant protein', 'Pinto beans, cooked', '½ cup', 8, 120, 22, 0, 7],
+    ['Beans & plant protein', 'Kidney beans / rajma, cooked', '½ cup', 7, 105, 19, 0, 6],
+    ['Beans & plant protein', 'Chickpeas / chana, cooked', '½ cup', 7, 135, 22, 2, 6.5],
+    ['Beans & plant protein', 'Soya chunks, dry', '30 g', 16, 105, 10, 0, 4],
+    ['Beans & plant protein', 'Besan chilla (little oil)', '1 (30 g besan)', 7, 160, 17, 7, 3],
+    ['Nuts & seeds', 'Peanut butter', '2 tbsp', 8, 190, 7, 16, 2],
+    ['Nuts & seeds', 'Almonds', '1 oz (~23)', 6, 165, 6, 14, 3.5],
+    ['Nuts & seeds', 'Walnuts', '1 oz', 4, 185, 4, 18, 2],
+    ['Nuts & seeds', 'Chia seeds', '2 tbsp', 5, 140, 12, 9, 10],
+    ['Nuts & seeds', 'Ground flaxseed', '2 tbsp', 3, 75, 4, 6, 4],
+    ['High-fiber carbs & produce', 'Raspberries', '1 cup', 1.5, 65, 15, 1, 8],
+    ['High-fiber carbs & produce', 'Pear, with skin', '1 medium', 0.5, 100, 27, 0, 5.5],
+    ['High-fiber carbs & produce', 'Avocado', '½ medium', 2, 120, 6, 11, 5],
+    ['High-fiber carbs & produce', 'Apple', '1 medium', 0.5, 95, 25, 0, 4],
+    ['High-fiber carbs & produce', 'Orange', '1 medium', 1, 62, 15, 0, 3],
+    ['High-fiber carbs & produce', 'Broccoli, cooked', '1 cup', 4, 55, 11, 0.5, 5],
+    ['High-fiber carbs & produce', 'Brussels sprouts, cooked', '1 cup', 4, 56, 11, 1, 6],
+    ['High-fiber carbs & produce', 'Carrots', '1 cup', 1, 50, 12, 0, 3.5],
+    ['High-fiber carbs & produce', 'Sweet potato, with skin', '1 medium', 2, 105, 24, 0, 4],
+    ['High-fiber carbs & produce', 'Oats, dry', '½ cup', 5, 150, 27, 3, 4],
+    ['High-fiber carbs & produce', 'Quinoa, cooked', '½ cup', 4, 111, 20, 2, 2.5],
+    ['High-fiber carbs & produce', 'Brown rice, cooked', '½ cup', 2.5, 110, 23, 1, 2],
+    ['High-fiber carbs & produce', 'Whole-grain toast', '1 slice', 4, 80, 14, 1, 3],
+    ['High-fiber carbs & produce', 'Whole-wheat roti', '1 (40 g)', 3, 120, 18, 3.5, 2],
+    ['Grab & go (check label)', 'Premier Protein shake', '1 carton', 30, 160, null, null, null],
+    ['Grab & go (check label)', 'Fairlife Core Power', '1 bottle', 26, null, null, null, null],
+    ['Grab & go (check label)', 'Orgain protein shake', '1 bottle', 21, null, null, null, null],
+    ['Grab & go (check label)', 'OWYN protein shake', '1 bottle', 20, null, null, null, null],
+    ['Grab & go (check label)', 'Koia protein shake', '1 bottle', 18, null, null, null, null],
+    ['Grab & go (check label)', 'Whey protein powder', '1 scoop', 24, 120, 3, 1.5, 0],
+    ['Grab & go (check label)', 'Oikos Triple Zero yogurt', '1 cup', 15, null, null, null, null],
+    ['Grab & go (check label)', 'Quest bar', '1 bar', 21, null, null, null, null],
+    ['Grab & go (check label)', 'Perfect Bar', '1 bar', 15, null, null, null, null],
+    ['Grab & go (check label)', 'RXBAR', '1 bar', 12, null, null, null, null],
+    ['Grab & go (check label)', 'Chomps meat stick', '1 stick', 9, null, null, null, null],
+    ['Grab & go (check label)', 'Bone broth', '1 cup', 9, 45, 0, 0, 0]
+  ].map(([g, name, serving, protein, calories, carbs, fat, fiber]) => ({ g, name, serving, protein, calories, carbs, fat, fiber }));
+
+  // Fridays dietitian sample menus; protein/fiber are the sheet's midpoint estimates
+  const MENUS = [
+    ['Day 1', [
+      ['Breakfast', 'Oatmeal + chia seeds + strawberries + protein powder', 25, 8],
+      ['Snack', 'Greek yogurt + almonds', 22, 3.5],
+      ['Lunch', 'Grilled chicken salad (greens, cucumber, tomato, quinoa)', 30, 6],
+      ['Snack', 'Protein shake + apple', 22, 4.5],
+      ['Dinner', 'Salmon, broccoli, brown rice', 30, 6.5]]],
+    ['Day 2', [
+      ['Breakfast', 'Eggs + egg whites, whole-grain toast, avocado', 27, 7],
+      ['Snack', 'Cottage cheese + pear', 20, 5.5],
+      ['Lunch', 'Turkey wrap (whole-wheat tortilla, hummus, veggies)', 30, 6.5],
+      ['Snack', 'Protein shake + carrots', 22, 3.5],
+      ['Dinner', 'Tofu stir-fry with vegetables', 27, 5.5]]],
+    ['Day 3', [
+      ['Breakfast', 'Smoothie (protein powder, spinach, berries, flaxseed)', 25, 7],
+      ['Snack', 'Greek yogurt + walnuts', 20, 3.5],
+      ['Lunch', 'Chickpea salad + grilled shrimp', 30, 8.5],
+      ['Snack', 'Protein shake + orange', 22, 3.5],
+      ['Dinner', 'Lean beef or chicken, asparagus, brown rice', 30, 4.5]]]
   ];
 
   const TEMPLATES = {
@@ -123,7 +174,7 @@
       version: 1,
       profile: {
         name: '', units: 'lb', startDate: todayStr(), startWeight: '', goalWeight: '', height: '',
-        injectionDay: '', proteinTarget: 100, fiberTarget: 30, waterTarget: 8, stepGoal: 7000, calorieTarget: ''
+        injectionDay: '', proteinTarget: 100, fiberTarget: 30, waterTarget: 8, stepGoal: 7000, calorieTarget: '', carbTarget: '', fatTarget: ''
       },
       meta: { lastBackup: '' },
       plan: { vialMl: 1, levels: [] },
@@ -233,7 +284,7 @@
   }
   function dayFood(date) {
     const f = S.foods.filter((x) => x.date === date);
-    return { list: f, protein: sum(f, 'protein'), calories: sum(f, 'calories'), fiber: sum(f, 'fiber') };
+    return { list: f, protein: sum(f, 'protein'), calories: sum(f, 'calories'), fiber: sum(f, 'fiber'), carbs: sum(f, 'carbs'), fat: sum(f, 'fat') };
   }
   const daySteps = (date) => {
     const vals = S.workouts.filter((w) => w.date === date).map((w) => num(w.steps)).filter((v) => v != null);
@@ -491,6 +542,8 @@
       progressRow('Protein', f.protein, p.proteinTarget, 'g'),
       progressRow('Fiber', f.fiber, p.fiberTarget, 'g', true),
       num(p.calorieTarget, 1) ? progressRow('Calories', f.calories, p.calorieTarget, 'kcal', true) : null,
+      num(p.carbTarget, 1) ? progressRow('Carbs', f.carbs, p.carbTarget, 'g', true) : null,
+      num(p.fatTarget, 1) ? progressRow('Fat', f.fat, p.fatTarget, 'g', true) : null,
       progressRow('Steps', steps || 0, p.stepGoal, '', true),
       waterControl(today),
       el('div', { class: 'actions' },
@@ -513,7 +566,7 @@
       const due = addDays(li.date, 7);
       const n = diffDays(today, due);
       let label, cls, advice = null;
-      if (n > 0) { label = `In ${plural(n, 'day')}`; cls = 'ok'; }
+      if (n > 0) { label = `In ${plural(n, 'day')}`; cls = 'ok'; if (n <= 2) advice = 'Hunger or food noise often comes back 1–2 days before your next shot. That\'s normal, so keep to your routine with protein first.'; }
       else if (n === 0) { label = 'Due today'; cls = 'today'; }
       else {
         label = `${plural(-n, 'day')} overdue`; cls = 'late';
@@ -788,18 +841,24 @@
       el('h2', { text: foodDay === todayStr() ? 'Today' : fmtDate(foodDay) }),
       el('div', { class: 'grid-2' },
         el('div', null, progressRow('Protein', f.protein, p.proteinTarget, 'g'), progressRow('Fiber', f.fiber, p.fiberTarget, 'g', true)),
-        el('div', null, progressRow('Calories', f.calories, num(p.calorieTarget, 1), 'kcal', true), waterControl(foodDay))));
+        el('div', null, progressRow('Calories', f.calories, num(p.calorieTarget, 1), 'kcal', true),
+          progressRow('Carbs', f.carbs, num(p.carbTarget, 1), 'g', true), progressRow('Fat', f.fat, num(p.fatTarget, 1), 'g', true))),
+      waterControl(foodDay));
 
     const host = clear($('#food-list'));
     if (!f.list.length) host.append(el('p', { class: 'empty', text: 'Nothing logged for this day.' }));
     MEALS.forEach((meal) => {
       const items = f.list.filter((x) => x.meal === meal);
       if (!items.length) return;
-      host.append(el('div', { class: 'meal-group' }, el('h3', { text: `${meal} · ${fmt(sum(items, 'protein'), 0)} g protein` }),
+      const mp = sum(items, 'protein');
+      const low = ['Breakfast', 'Lunch', 'Dinner'].includes(meal) && mp < 20;
+      host.append(el('div', { class: 'meal-group' }, el('h3', { text: `${meal} · ${fmt(mp, 0)} g protein${low ? ' (aim for 20–30 g)' : ''}` }),
         items.map((x) => el('div', { class: 'food-row' },
           el('span', null, x.item, x.notes ? el('span', { class: 'hint', text: ` (${x.notes})` }) : null),
           el('span', { class: 'meta' },
-            [num(x.protein) != null ? `${fmt(num(x.protein))} g P` : null, num(x.fiber) ? `${fmt(num(x.fiber))} g fiber` : null, num(x.calories) != null ? `${fmt(num(x.calories), 0)} kcal` : null].filter(Boolean).join(' · '),
+            [num(x.protein) != null ? `${fmt(num(x.protein))} g P` : null, num(x.fiber) ? `${fmt(num(x.fiber))} g fiber` : null,
+              num(x.carbs) != null ? `${fmt(num(x.carbs))} g C` : null, num(x.fat) != null ? `${fmt(num(x.fat))} g F` : null,
+              num(x.calories) != null ? `${fmt(num(x.calories), 0)} kcal` : null].filter(Boolean).join(' · '),
             delBtn(() => removeFrom('foods', x.id, 'food')))))));
     });
   }
@@ -811,7 +870,8 @@
         el('div', { class: 'lib-grid' }, FOODS.filter((x) => x.g === g).map((food) =>
           el('div', { class: 'lib-item' },
             el('div', null, el('div', { class: 'name', text: food.name }),
-              el('div', { class: 'meta', text: `${food.serving} · ${fmt(food.protein)} g P · ${food.fiber ? fmt(food.fiber) + ' g fiber · ' : ''}${food.calories} kcal` })),
+              el('div', { class: 'meta', text: [food.serving, `${fmt(food.protein)} g P`, food.fiber ? `${fmt(food.fiber)} g fiber` : null,
+                food.carbs != null ? `${fmt(food.carbs)} C / ${fmt(food.fat)} F` : null, food.calories != null ? `${food.calories} kcal` : null].filter(Boolean).join(' · ') })),
             el('button', { type: 'button', class: 'btn small', 'aria-label': `Add ${food.name}`, onclick: () => quickAddFood(food) }, '+'))))));
     });
   }
@@ -820,10 +880,22 @@
     return h < 11 ? 'Breakfast' : h < 15 ? 'Lunch' : h < 17 ? 'Snack' : 'Dinner';
   }
   function quickAddFood(food) {
-    S.foods.push({ id: uid(), date: foodDay, meal: $('#form-food').meal.value || guessMeal(), item: `${food.name} (${food.serving})`, protein: food.protein, calories: food.calories, fiber: food.fiber, notes: '' });
+    S.foods.push({ id: uid(), date: foodDay, meal: $('#form-food').meal.value || guessMeal(), item: `${food.name} (${food.serving})`,
+      protein: food.protein, calories: food.calories, fiber: food.fiber, carbs: food.carbs, fat: food.fat, notes: '' });
     save(); renderAll();
     toast(`Added ${food.name}`);
   }
+  function buildMenus() {
+    fill($('#sample-menus'), MENUS.map(([day, meals]) => el('div', { class: 'plan' },
+      el('h3', { text: `${day} · ~${fmt(meals.reduce((t, m) => t + m[2], 0), 0)} g protein · ~${fmt(meals.reduce((t, m) => t + m[3], 0), 0)} g fiber` }),
+      meals.map(([meal, item, protein, fiber]) => el('div', { class: 'lib-item' },
+        el('div', null, el('div', { class: 'name', text: item }), el('div', { class: 'meta', text: `${meal} · ~${fmt(protein)} g P · ~${fmt(fiber)} g fiber` })),
+        el('button', { type: 'button', class: 'btn small', 'aria-label': `Log ${item}`, onclick: () => {
+          S.foods.push({ id: uid(), date: foodDay, meal, item, protein, fiber, calories: null, carbs: null, fat: null, notes: 'Fridays sample menu' });
+          save(); renderAll(); toast(`Logged ${meal.toLowerCase()}`);
+        } }, '+'))))));
+  }
+
 
   // ---------- render: workouts ----------
   function renderWorkouts() {
@@ -936,7 +1008,10 @@
     const foodDays = [...new Set(S.foods.filter(inR).map((x) => x.date))];
     L.push('', 'Nutrition:');
     L.push(foodDays.length ? `- Average protein ${fmt(avg(foodDays.map((d) => dayFood(d).protein)), 0)} g/day (target ${S.profile.proteinTarget || '—'} g), over ${plural(foodDays.length, 'logged day')}` : '- no food logged');
-    if (foodDays.length) L.push(`- Average calories ${fmt(avg(foodDays.map((d) => dayFood(d).calories)), 0)} kcal/day`);
+    if (foodDays.length) {
+      const a = (k) => fmt(avg(foodDays.map((d) => dayFood(d)[k])), 0);
+      L.push(`- Average calories ${a('calories')} kcal, fiber ${a('fiber')} g, carbs ${a('carbs')} g, fat ${a('fat')} g per day`);
+    }
     const wv = Object.entries(S.water).filter(([k]) => k >= from && k <= today).map(([, v]) => v);
     if (wv.length) L.push(`- Average water ${fmt(avg(wv))} cups/day`);
     const wk = S.workouts.filter(inR);
@@ -1029,7 +1104,8 @@
       const item = str(v.item, 120);
       if (!item) return bad('Please describe the food.');
       S.foods.push({ id: uid(), date: foodDay, meal: MEALS.includes(v.meal) ? v.meal : 'Snack', item,
-        protein: num(v.protein, 0, 300), calories: num(v.calories, 0, 5000), fiber: num(v.fiber, 0, 100), notes: str(v.notes, 200) });
+        protein: num(v.protein, 0, 300), calories: num(v.calories, 0, 5000), fiber: num(v.fiber, 0, 100),
+        carbs: num(v.carbs, 0, 600), fat: num(v.fat, 0, 300), notes: str(v.notes, 200) });
       const meal = e.target.meal.value;
       save(); renderAll(); e.target.reset(); e.target.meal.value = meal; e.target.item.focus(); toast('Food added');
     });
@@ -1118,8 +1194,18 @@
       p.waterTarget = num(v.waterTarget, 0, 30) ?? '';
       p.stepGoal = num(v.stepGoal, 0, 50000) ?? '';
       p.calorieTarget = num(v.calorieTarget, 0, 6000) ?? '';
+      p.carbTarget = num(v.carbTarget, 0, 600) ?? '';
+      p.fatTarget = num(v.fatTarget, 0, 300) ?? '';
       if (oldUnits !== p.units && (S.weights.length) && !confirm('Changing units won\'t convert weights you already logged. Continue?')) { p.units = oldUnits; fillProfileForm(); return; }
       save(); renderAll(); fillProfileForm(); toast('Profile saved');
+    });
+    $('#btn-suggest-water').addEventListener('click', () => {
+      const f = $('#form-profile');
+      const w = currentWeight() ?? num(f.startWeight.value, 20, 1000);
+      if (w == null) return bad('Log a weight or enter a start weight first.');
+      const oz = (f.units.value === 'kg' ? w * 2.2046 : w) / 2;
+      f.waterTarget.value = Math.ceil(oz / 8);
+      toast(`Half your body weight ≈ ${Math.round(oz)} oz ≈ ${fmt(oz / 8, 1)} cups`);
     });
     $('#btn-suggest-protein').addEventListener('click', () => {
       const f = $('#form-profile');
@@ -1179,6 +1265,7 @@
 
     bindForms();
     buildLibrary();
+    buildMenus();
     fillProfileForm();
     fillRxForm();
     renderPlanEditor();
