@@ -205,7 +205,8 @@ details.card[open] summary { margin-bottom: 10px; }
 .foot { color: var(--muted); font-size: .8rem; padding-bottom: 30px; }
 
 label.check { flex-direction: row; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); }
-label.check input { width: 18px; height: 18px; flex: 0 0 auto; }
+label.check input[type="checkbox"] { width: 18px; height: 18px; flex: 0 0 auto; }
+label.check input[type="number"] { width: 90px; }
 .crit-list { list-style: none; padding: 0; margin: 0 0 10px; }
 .crit-list li { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .crit-list .mark { flex: 0 0 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: .85rem; }

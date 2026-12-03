@@ -763,25 +763,28 @@
   // ---------- render: plan editor ----------
   function renderPlanEditor() {
     const host = clear($('#plan-editor'));
+    const mlCells = [];
     const onChange = (i, k) => (e) => {
       const l = S.plan.levels[i];
       if (!l) return;
       if (k === 'name') l.name = str(e.target.value, 40);
       else if (k === 'weeks') l.weeks = num(e.target.value, 1, 52) ?? 4;
       else l[k] = num(e.target.value, 0, k === 'units' ? 100 : 50);
+      if (k === 'units' && mlCells[i]) mlCells[i].textContent = l.units != null ? `${fmt(l.units / 100, 2)} mL` : '—';
       save(); renderAll();
     };
     const inp = (i, k, val, attrs) => {
       const n = el('input', Object.assign({ 'aria-label': k }, attrs));
       n.value = val == null ? '' : String(val);
       n.addEventListener('change', onChange(i, k));
+      if (k === 'units') n.addEventListener('input', () => { const u = num(n.value, 0, 100); if (mlCells[i]) mlCells[i].textContent = u != null ? `${fmt(u / 100, 2)} mL` : '—'; });
       return n;
     };
     const rows = S.plan.levels.map((l, i) => [
       td(inp(i, 'name', l.name || `Level ${i + 1}`, { type: 'text', maxlength: 40 })),
       td(inp(i, 'mg', l.mg, { type: 'number', step: '0.001', min: 0, max: 50 })),
       td(inp(i, 'units', l.units, { type: 'number', step: '1', min: 0, max: 100 })),
-      td(l.units != null ? `${fmt(l.units / 100, 2)} mL` : '—', 'num'),
+      (mlCells[i] = td(l.units != null ? `${fmt(l.units / 100, 2)} mL` : '—', 'num')),
       td(inp(i, 'weeks', l.weeks, { type: 'number', step: '1', min: 1, max: 52 })),
       td(delBtn(() => { if (!confirm('Remove this level?')) return; S.plan.levels.splice(i, 1); save(); renderPlanEditor(); renderAll(); }))
     ]);
