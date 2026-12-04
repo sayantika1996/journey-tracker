@@ -11,8 +11,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My Journey">
 <title>My Tirzepatide Journey</title>
-<link rel="stylesheet" href="styles.css?v=7">
-<script src="app.js?v=7" defer></script>
+<link rel="stylesheet" href="styles.css?v=8">
+<script src="ingredients.js?v=8" defer></script>
+<script src="app.js?v=8" defer></script>
 </head>
 <body>
 <header class="app-header">
@@ -151,6 +152,20 @@
     </div>
   </div>
 
+  <div class="card" id="recipe-card">
+    <h2>Recipe calculator <span class="hint">(detects ingredients automatically)</span></h2>
+    <p class="note">Paste a dish's ingredients one per line, with amounts: e.g. "1 cup musur dal", "2 tbsp sorser tel", "1 peyaj", "300 g rui", "1 tsp holud". Bengali, Hindi and English names all work. Use raw or dry amounts the way recipes list them, and write "bhaat" or "cooked rice" for cooked rice. Everything is calculated on this device; nothing is sent anywhere.</p>
+    <form id="form-recipe" class="form-grid" autocomplete="off">
+      <label class="span-2">Dish name<input type="text" name="name" maxlength="80" required placeholder="e.g. Musur dal"></label>
+      <label class="span-2">Ingredients (one per line)<textarea name="text" rows="7" maxlength="3000" placeholder="1 cup musur dal&#10;1 tbsp sorser tel&#10;1 peyaj&#10;1 tsp holud&#10;2 kancha lonka&#10;1 tsp panch phoron&#10;nun to taste"></textarea></label>
+      <label>Recipe makes (servings)<input type="number" name="servings" min="0.5" max="50" step="0.5" value="4"></label>
+      <label>I'm eating (servings)<input type="number" name="eaten" min="0.25" max="20" step="0.25" value="1"></label>
+      <div class="actions span-2"><button type="submit" class="btn">Calculate</button><button type="button" class="btn ghost" id="btn-recipe-clear">Clear</button></div>
+    </form>
+    <datalist id="ing-list"></datalist>
+    <div id="recipe-result"></div>
+  </div>
+
   <div class="card">
     <h2>Fridays sample menus</h2>
     <p class="note">These three days come from your dietitian's menu sheet. Protein and fiber are the sheet's estimates. Tap <b>+</b> to log a meal on the day shown above, then adjust it if your portion was different.</p>
@@ -160,6 +175,7 @@
   <div class="card">
     <h2>Quick-add food library</h2>
     <p class="note">Values per serving are from the Fridays protein and fiber cheat sheets where they list them, and standard nutrition data otherwise. Brand items show protein only, so check the label. Tap <b>+</b> to add.</p>
+    <div id="my-dishes"></div>
     <div id="food-library"></div>
   </div>
 
@@ -216,6 +232,15 @@
         <li><b>Top sources:</b> chia (10 g per 2 tbsp), raspberries (8 g per cup), lentils (7–8 g per ½ cup), black beans, chickpeas, pear, avocado, oats, high-fiber wraps.</li>
         <li><b>Supplements</b> can fill the gap: psyllium husk (7 g per 2 tbsp) or Benefiber gummies (6 g per 3).</li>
         <li><b>Diarrhea?</b> Oats, chia or flax can help bind stool. Choose bland foods like banana, rice, toast and applesauce.</li>
+      </ul>
+      <h3>Easy on the stomach (low-gas fiber)</h3>
+      <ul class="tight">
+        <li>Strawberries, blueberries, oranges, a firm banana, <b>kiwi (2 a day eases constipation)</b></li>
+        <li>Carrots, zucchini, spinach, green beans, bell peppers, eggplant, sweet potato (½ cup)</li>
+        <li>Quinoa, brown rice, oats, ground flax, chia (1 tbsp at a time), Metamucil/psyllium</li>
+        <li>Firm tofu, walnuts, pumpkin seeds</li>
+        <li><b>Dal:</b> ¼–½ cup moong or masoor (gentler than rajma or chana). Soak and rinse it, and cook with hing, jeera and ginger.</li>
+        <li><b>Limit for now:</b> broccoli, cauliflower, cabbage, Brussels sprouts, big portions of beans, apples and pears, more than ¼ avocado, lots of onion or garlic, sugar alcohols and inulin (check bar labels), and fizzy drinks</li>
       </ul>
       <h3>More ideas</h3>
       <ul class="tight">

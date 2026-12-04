@@ -179,6 +179,7 @@
       meta: { lastBackup: '' },
       plan: { vialMl: 1, levels: [] },
       vials: [],
+      dishes: [],
       injections: [], weights: [], foods: [], workouts: [], checkins: [],
       water: {},
       fridays: {
@@ -222,6 +223,13 @@
     }
     if (obj.water && typeof obj.water === 'object') {
       for (const [k, v] of Object.entries(obj.water)) if (isDate(k) && Number.isFinite(v) && v >= 0) d.water[k] = v;
+    }
+    if (Array.isArray(obj.dishes)) {
+      d.dishes = obj.dishes.filter((x) => x && typeof x === 'object' && typeof x.name === 'string').slice(0, 300).map((x) => ({
+        id: typeof x.id === 'string' ? x.id : uid(), name: str(x.name, 80), text: str(x.text, 3000), servings: num(x.servings, 0.5, 50) || 1,
+        rows: Array.isArray(x.rows) ? x.rows.filter((r) => r && typeof r === 'object').slice(0, 60).map((r) => ({ line: str(r.line, 200), ing: str(r.ing, 80), grams: num(r.grams, 0, 5000) })) : [],
+        per: Object.fromEntries(['calories', 'protein', 'carbs', 'fat', 'fiber'].map((k) => [k, num(x.per && x.per[k], 0, 10000) ?? 0]))
+      }));
     }
     const f = obj.fridays;
     if (f && typeof f === 'object') {
@@ -837,6 +845,7 @@
 
   // ---------- render: food ----------
   function renderFood() {
+    renderDishes();
     $('#food-day').value = foodDay;
     const p = S.profile;
     const f = dayFood(foodDay);
@@ -899,6 +908,248 @@
         } }, '+'))))));
   }
 
+
+  // ---------- recipe calculator ----------
+  const ING = (window.TT_INGREDIENTS || []).map(([name, aliases, kcal, p, c, f, fb, units, def, flags]) => ({
+    name, kcal, p, c, f, fb,
+    aliases: String(aliases).split('|').map((a) => a.trim().toLowerCase()).filter(Boolean),
+    units: Object.fromEntries(String(units || '').split(',').filter(Boolean).map((u) => { const [k, v] = u.split(':'); return [k, Number(v)]; })),
+    def: def || '100g', generic: String(flags || '').includes('g'), zero: String(flags || '').includes('z')
+  }));
+  const ING_BY_NAME = new Map(ING.map((i) => [i.name.toLowerCase(), i]));
+  const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const ALIASES = ING.flatMap((i) => i.aliases.map((a) => ({ i, score: a.length - (i.generic ? 100 : 0), re: new RegExp(`(^|[^a-z0-9])${escRe(a)}(?=$|[^a-z0-9])`) })));
+
+  function matchIngredient(text) {
+    const t = ` ${String(text).toLowerCase().replace(/[^a-z0-9% ]+/g, ' ').replace(/\s+/g, ' ').trim()} `;
+    let best = null;
+    const tryText = (x) => { for (const a of ALIASES) if (a.re.test(x) && (!best || a.score > best.score)) best = a; };
+    tryText(t);
+    if (!best) tryText(t.replace(/(\w{3,})(es|s)\b/g, '$1'));
+    return best ? best.i : null;
+  }
+
+  const FRAC = { '½': ' 1/2', '¼': ' 1/4', '¾': ' 3/4', '⅓': ' 1/3', '⅔': ' 2/3', '⅛': ' 1/8' };
+  const UNITS = [
+    ['kg', /^(?:kgs?|kilos?|kilograms?)\b/], ['mg', /^mg\b/], ['g', /^(?:g|gm|gms|gr|grams?|grammes?)\b/],
+    ['ml', /^(?:ml|mls|millilit(?:er|re)s?)\b/], ['l', /^(?:l|ltr|lit(?:er|re)s?)\b/],
+    ['oz', /^(?:oz|ounces?)\b/], ['lb', /^(?:lbs?|pounds?)\b/],
+    ['cup', /^(?:cups?|c)\b/], ['katori', /^(?:katoris?|bowls?|bati)\b/],
+    ['tbsp', /^(?:tbsps?|tbs|tbl|tablespoons?|tablespoonfuls?|table spoons?)\b/],
+    ['tsp', /^(?:tsps?|teaspoons?|teaspoonfuls?|tea spoons?)\b/],
+    ['pinch', /^(?:pinch(?:es)?)\b/], ['handful', /^(?:handfuls?|mutho|muthi)\b/],
+    ['piece', /^(?:pieces?|pcs?|nos?|whole|cloves?|slices?|scoops?|sticks?|fillets?|stalks?|bunch(?:es)?|leaves|leaf|pods?|cans?)\b/]
+  ];
+  const SIZE = { small: 0.7, medium: 1, med: 1, large: 1.3, big: 1.3 };
+
+  function readQty(s) {
+    const m = s.match(/(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)|(\d+)\s+(\d+)\/(\d+)|(\d+)\/(\d+)|(\d+(?:\.\d+)?)/);
+    if (!m) return null;
+    let q;
+    if (m[1]) q = (Number(m[1]) + Number(m[2])) / 2;
+    else if (m[3]) q = Number(m[3]) + Number(m[4]) / Number(m[5]);
+    else if (m[6]) q = Number(m[6]) / Number(m[7]);
+    else q = Number(m[8]);
+    return Number.isFinite(q) ? { q, start: m.index, end: m.index + m[0].length } : null;
+  }
+  function readUnit(s) {
+    const t = s.replace(/^\s+/, '').replace(/^x\b\s*/, '');
+    let size = 1, rest = t;
+    const sz = rest.match(/^(small|medium|med|large|big)\b\s*/);
+    if (sz) { size = SIZE[sz[1]]; rest = rest.slice(sz[0].length); }
+    for (const [u, re] of UNITS) {
+      const um = rest.match(re);
+      if (um) return { unit: u, size, rest: rest.slice(um[0].length) };
+    }
+    return { unit: null, size, rest };
+  }
+  function unitGrams(ing, unit) {
+    const u = ing.units;
+    const cup = u.cup || (u.tbsp ? u.tbsp * 16 : u.tsp ? u.tsp * 48 : 150);
+    switch (unit) {
+      case 'kg': return 1000;
+      case 'g': return 1;
+      case 'mg': return 0.001;
+      case 'oz': return 28.35;
+      case 'lb': return 453.6;
+      case 'ml': return cup / 240;
+      case 'l': return (cup / 240) * 1000;
+      case 'cup': return cup;
+      case 'katori': return cup * 0.625;
+      case 'tbsp': return u.tbsp || (u.tsp ? u.tsp * 3 : cup / 16);
+      case 'tsp': return u.tsp || (u.tbsp ? u.tbsp / 3 : cup / 48);
+      case 'pinch': return 0.3;
+      case 'handful': return u.cup ? u.cup * 0.3 : 30;
+      case 'piece': return u.piece || 100;
+      default: return null;
+    }
+  }
+  function defaultGrams(ing) {
+    const m = String(ing.def).match(/^([\d./]+)\s*([a-z]+)$/);
+    if (!m) return 100;
+    const q = m[1].includes('/') ? Number(m[1].split('/')[0]) / Number(m[1].split('/')[1]) : Number(m[1]);
+    return q * (unitGrams(ing, m[2]) ?? 100);
+  }
+
+  function parseRecipeLine(raw) {
+    let s = String(raw).toLowerCase();
+    for (const [k, v] of Object.entries(FRAC)) s = s.split(k).join(v);
+    s = s.replace(/\b[12]\s*%\s*(?=milk)/, 'lowfat ').replace(/\d+(?:\.\d+)?\s*%/g, ' ').replace(/^\s*[-*•·]\s*/, '').trim();
+    if (!s) return null;
+    const qm = readQty(s);
+    let qty = null, unit = null, size = 1, nameText = s;
+    if (qm) {
+      qty = qm.q;
+      const u = readUnit(s.slice(qm.end));
+      unit = u.unit; size = u.size;
+      nameText = `${s.slice(0, qm.start)} ${u.rest}`;
+    } else {
+      const u = readUnit(s);
+      if (u.unit) { qty = 1; unit = u.unit; size = u.size; nameText = u.rest; }
+      else { const sz = s.match(/\b(small|medium|large|big)\b/); if (sz) size = SIZE[sz[1]]; }
+    }
+    const ing = matchIngredient(nameText) || matchIngredient(s);
+    let grams = null, assumed = false;
+    if (ing) {
+      if (qty != null && unit) grams = qty * unitGrams(ing, unit) * (unit === 'piece' ? size : 1);
+      else if (qty != null) {
+        if (ing.units.piece) grams = qty * ing.units.piece * size;
+        else if (qty >= 15) grams = qty;
+        else { grams = qty * defaultGrams(ing); assumed = true; }
+      } else { grams = defaultGrams(ing) * size; assumed = !ing.zero; }
+    } else if (qty != null && ['g', 'kg', 'mg', 'oz', 'lb'].includes(unit)) {
+      grams = qty * ({ g: 1, kg: 1000, mg: 0.001, oz: 28.35, lb: 453.6 })[unit];
+    }
+    return { line: String(raw).trim(), ing, grams: grams != null ? Math.round(grams * 10) / 10 : null, assumed };
+  }
+
+  function nutrientsOf(rows) {
+    const t = { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
+    for (const r of rows) {
+      if (!r.ing || !r.grams) continue;
+      const k = r.grams / 100;
+      t.calories += r.ing.kcal * k; t.protein += r.ing.p * k; t.carbs += r.ing.c * k; t.fat += r.ing.f * k; t.fiber += r.ing.fb * k;
+    }
+    return t;
+  }
+  const scale = (t, m) => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v * m * 10) / 10]));
+  const macroLine = (t) => `${fmt(t.fiber)} g fiber · ${fmt(t.protein)} g protein · ${fmt(t.carbs)} g carbs · ${fmt(t.fat)} g fat · ${fmt(t.calories, 0)} kcal`;
+
+  let recipeRows = [];
+  let editingDishId = null;
+
+  function recipeServings() {
+    const f = $('#form-recipe');
+    return { servings: num(f.servings.value, 0.5, 50) || 1, eaten: num(f.eaten.value, 0.1, 20) || 1 };
+  }
+  function renderRecipe() {
+    const host = clear($('#recipe-result'));
+    if (!recipeRows.length) return;
+    const { servings, eaten } = recipeServings();
+    const rows = recipeRows.map((r) => {
+      const pick = el('input', { type: 'text', list: 'ing-list', 'aria-label': 'Ingredient', placeholder: 'Not recognized: pick one' });
+      pick.value = r.ing ? r.ing.name : '';
+      pick.addEventListener('change', () => {
+        const v = pick.value.trim();
+        r.ing = ING_BY_NAME.get(v.toLowerCase()) || (v ? matchIngredient(v) : null);
+        if (r.ing && !r.grams) { r.grams = Math.round(defaultGrams(r.ing)); r.assumed = true; }
+        renderRecipe();
+      });
+      const g = el('input', { type: 'number', min: '0', max: '5000', step: '1', 'aria-label': 'Grams' });
+      g.value = r.grams != null ? String(Math.round(r.grams)) : '';
+      g.addEventListener('change', () => { r.grams = num(g.value, 0, 5000) ?? 0; r.assumed = false; renderRecipe(); });
+      const n = nutrientsOf([r]);
+      return [
+        el('td', { class: !r.ing ? 'sev2' : '' }, r.line),
+        td(pick),
+        el('td', null, g, r.assumed ? el('div', { class: 'hint', text: 'assumed amount' }) : null),
+        td(r.ing ? fmt(n.fiber) : '—', 'num'), td(r.ing ? fmt(n.protein) : '—', 'num'), td(r.ing ? fmt(n.calories, 0) : '—', 'num')
+      ];
+    });
+    const t = table(['Your line', 'Detected as', 'Grams', { label: 'Fiber', num: true }, { label: 'Protein', num: true }, { label: 'kcal', num: true }], rows);
+    t.classList.add('plan-table');
+    const total = nutrientsOf(recipeRows);
+    const per = scale(total, 1 / servings);
+    const mine = scale(per, eaten);
+    const unknown = recipeRows.filter((r) => !r.ing).length;
+    const assumed = recipeRows.filter((r) => r.ing && r.assumed).length;
+    host.append(el('div', { class: 'table-wrap' }, t));
+    if (unknown) host.append(el('p', { class: 'warn-text', text: `${plural(unknown, 'line')} not recognized. Pick the closest ingredient, or it counts as 0.` }));
+    if (assumed) host.append(el('p', { class: 'hint', text: `${plural(assumed, 'amount')} had no quantity, so a typical amount was assumed. Edit the grams if you know them.` }));
+    host.append(
+      el('dl', { class: 'kv' },
+        el('dt', { text: 'Whole recipe' }), el('dd', { text: macroLine(scale(total, 1)) }),
+        el('dt', { text: 'Per serving' }), el('dd', { text: macroLine(per) })),
+      el('p', { class: 'verdict', text: `Your portion (${fmt(eaten, 2)} of ${fmt(servings, 1)} servings): ${macroLine(mine)}` }),
+      el('div', { class: 'actions' },
+        el('button', { type: 'button', class: 'btn', onclick: () => logRecipe(mine, eaten, servings) }, 'Add my portion to the food log'),
+        el('button', { type: 'button', class: 'btn ghost', onclick: () => saveDish(per, servings) }, editingDishId ? 'Update saved dish' : 'Save to my dishes')),
+      el('p', { class: 'note', text: 'Estimates from USDA and Indian food-composition data, typically within about 15–20%. Oil and portion size make the biggest difference.' }));
+  }
+  function logRecipe(mine, eaten, servings) {
+    const name = str($('#form-recipe').name.value, 80) || 'Home-cooked dish';
+    S.foods.push({ id: uid(), date: foodDay, meal: $('#form-food').meal.value || guessMeal(), item: `${name} (${fmt(eaten, 2)} of ${fmt(servings, 1)} servings)`,
+      protein: mine.protein, fiber: mine.fiber, carbs: mine.carbs, fat: mine.fat, calories: Math.round(mine.calories), notes: 'Recipe calculator' });
+    save(); renderAll(); toast(`Logged ${name}`);
+  }
+  function saveDish(per, servings) {
+    const f = $('#form-recipe');
+    const name = str(f.name.value, 80);
+    if (!name) return bad('Give the dish a name first.');
+    const dish = {
+      id: editingDishId || uid(), name, text: str(f.text.value, 3000), servings,
+      rows: recipeRows.map((r) => ({ line: str(r.line, 200), ing: r.ing ? r.ing.name : '', grams: r.grams ?? null })),
+      per
+    };
+    const existing = S.dishes.findIndex((d) => d.id === dish.id || d.name.toLowerCase() === name.toLowerCase());
+    if (existing >= 0) {
+      if (S.dishes[existing].id !== editingDishId && !confirm(`Replace your saved "${S.dishes[existing].name}"?`)) return;
+      dish.id = S.dishes[existing].id;
+      S.dishes[existing] = dish;
+    } else S.dishes.push(dish);
+    editingDishId = dish.id;
+    save(); renderAll(); renderRecipe(); toast(`Saved "${name}" to My dishes`);
+  }
+  function loadDish(d) {
+    const f = $('#form-recipe');
+    f.name.value = d.name; f.text.value = d.text; f.servings.value = d.servings; f.eaten.value = 1;
+    recipeRows = (d.rows && d.rows.length ? d.rows : []).map((r) => ({ line: r.line, ing: ING_BY_NAME.get(String(r.ing).toLowerCase()) || null, grams: r.grams, assumed: false }));
+    if (!recipeRows.length) recipeRows = d.text.split('\n').map(parseRecipeLine).filter(Boolean);
+    editingDishId = d.id;
+    renderRecipe();
+    $('#recipe-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function renderDishes() {
+    const host = clear($('#my-dishes'));
+    if (!S.dishes.length) return;
+    host.append(el('div', { class: 'lib-group' }, el('h3', { text: 'My dishes (per serving)' }),
+      el('div', { class: 'lib-grid' }, S.dishes.map((d) => el('div', { class: 'lib-item' },
+        el('div', null, el('div', { class: 'name', text: d.name }),
+          el('div', { class: 'meta', text: `${fmt(num(d.per.fiber))} g fiber · ${fmt(num(d.per.protein))} g P · ${fmt(num(d.per.calories), 0)} kcal` })),
+        el('div', { class: 'actions' },
+          el('button', { type: 'button', class: 'btn small', 'aria-label': `Log 1 serving of ${d.name}`, onclick: () => {
+            S.foods.push({ id: uid(), date: foodDay, meal: $('#form-food').meal.value || guessMeal(), item: `${d.name} (1 serving)`,
+              protein: num(d.per.protein), fiber: num(d.per.fiber), carbs: num(d.per.carbs), fat: num(d.per.fat), calories: Math.round(num(d.per.calories) || 0), notes: '' });
+            save(); renderAll(); toast(`Logged ${d.name}`);
+          } }, '+'),
+          el('button', { type: 'button', class: 'btn icon', title: 'Edit', 'aria-label': `Edit ${d.name}`, onclick: () => loadDish(d) }, '✎'),
+          delBtn(() => { if (!confirm(`Delete "${d.name}"?`)) return; S.dishes = S.dishes.filter((x) => x.id !== d.id); if (editingDishId === d.id) editingDishId = null; save(); renderAll(); })))))));
+  }
+  function bindRecipe() {
+    fill($('#ing-list'), ING.map((i) => el('option', { value: i.name })));
+    $('#form-recipe').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const lines = String(e.target.text.value).split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 60);
+      if (!lines.length) return bad('Add at least one ingredient line.');
+      const nm = str(e.target.name.value, 80).toLowerCase();
+      const ed = S.dishes.find((d) => d.id === editingDishId);
+      if (ed && ed.name.toLowerCase() !== nm) editingDishId = null;
+      recipeRows = lines.map(parseRecipeLine).filter(Boolean);
+      renderRecipe();
+    });
+    ['servings', 'eaten'].forEach((k) => $('#form-recipe')[k].addEventListener('change', renderRecipe));
+    $('#btn-recipe-clear').addEventListener('click', () => { $('#form-recipe').reset(); recipeRows = []; editingDishId = null; renderRecipe(); });
+  }
 
   // ---------- render: workouts ----------
   function renderWorkouts() {
@@ -1269,6 +1520,7 @@
     bindForms();
     buildLibrary();
     buildMenus();
+    bindRecipe();
     fillProfileForm();
     fillRxForm();
     renderPlanEditor();
