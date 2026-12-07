@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://generativelanguage.googleapis.com https://world.openfoodfacts.org; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#f7f2ea" media="(prefers-color-scheme: light)">
@@ -12,9 +12,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My Journey">
 <title>My Tirzepatide Journey</title>
-<link rel="stylesheet" href="styles.css?v=11">
-<script src="ingredients.js?v=10" defer></script>
-<script src="app.js?v=11" defer></script>
+<link rel="stylesheet" href="styles.css?v=13">
+<script src="ingredients.js?v=12" defer></script>
+<script src="app.js?v=13" defer></script>
 </head>
 <body>
 <header class="app-header">
@@ -157,6 +157,22 @@
       <button type="button" class="btn ghost small" id="food-today">Today</button>
     </div>
     <div id="food-totals"></div>
+  </div>
+
+  <div class="card" id="scan-card">
+    <h2>Scan food</h2>
+    <label>What is it? <span class="hint">(optional, helps the photo scan)</span><input type="text" id="scan-hint" maxlength="200" placeholder="e.g. rui macher jhol with 1 cup rice"></label>
+    <div class="scan-actions">
+      <label class="btn file-btn">Photo of a meal or label<input type="file" id="scan-photo" accept="image/*"></label>
+      <label class="btn ghost file-btn">Scan a barcode<input type="file" id="scan-barcode" accept="image/*"></label>
+    </div>
+    <form id="form-barcode" class="inline-form" autocomplete="off">
+      <input type="text" name="code" inputmode="numeric" maxlength="20" placeholder="…or type the barcode number" aria-label="Barcode number">
+      <button type="submit" class="btn ghost">Look up</button>
+    </form>
+    <p class="banner warn" id="scan-key-hint" hidden>Photo scanning needs your free Gemini key. <button type="button" class="link" data-goto="settings">Add it in Settings</button>. Barcode lookup by number works without it.</p>
+    <div id="scan-result"></div>
+    <p class="note">Photos are sent to Google Gemini with your own key. On the free tier, Google may use them to improve its products, so photograph only food. Barcodes are looked up in the free, public Open Food Facts database. Nothing else from your log is sent.</p>
   </div>
 
   <div class="grid-2">
@@ -585,6 +601,22 @@
     <h2>My titration plan</h2>
     <p class="note">Copy each level from your prescription: the tirzepatide dose in mg, the units to draw, and how many weeks to stay at that level. The Doses tab uses this to fill in your units and run the step-up check.</p>
     <div id="plan-editor"></div>
+  </div>
+
+  <div class="card">
+    <h2>Food photo scanning</h2>
+    <p>Photo scanning uses Google Gemini with your own <b>free</b> API key. Get one at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio → Get API key</a> (sign in with a personal Google account, then click "Create API key"), and paste it here.</p>
+    <form id="form-gemini" class="form-grid" autocomplete="off">
+      <label class="span-2">Gemini API key<input type="password" name="key" autocomplete="off" spellcheck="false"></label>
+      <label>Model <span class="hint">(optional, leave empty)</span><input type="text" name="model" spellcheck="false" placeholder="gemini-flash-latest"></label>
+      <div class="actions span-2">
+        <button type="submit" class="btn">Save key</button>
+        <button type="button" class="btn ghost" id="btn-gemini-test">Test</button>
+        <button type="button" class="btn danger" id="btn-gemini-forget">Remove key</button>
+        <span id="gemini-status" class="hint"></span>
+      </div>
+    </form>
+    <p class="note">The key stays only in this browser. It isn't included in backups or in the site's code, so add it separately on your phone. For extra safety, you can restrict the key in Google Cloud Console so it only works from this website.</p>
   </div>
 
   <div class="card">

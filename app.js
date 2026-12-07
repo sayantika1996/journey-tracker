@@ -1197,6 +1197,298 @@
     $('#btn-recipe-clear').addEventListener('click', () => { $('#form-recipe').reset(); recipeRows = []; editingDishId = null; renderRecipe(); });
   }
 
+  // ---------- food scanning (Gemini photo + Open Food Facts barcode) ----------
+  const GEMINI_KEY = 'tirzTracker.geminiKey';
+  const GEMINI_MODEL = 'tirzTracker.geminiModel';
+  const lsGet = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+  const lsSet = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* ignore */ } };
+  const NUTRS = ['calories', 'protein', 'carbs', 'fat', 'fiber'];
+  let scan = null;
+
+  function parseJsonLoose(text) {
+    const t = String(text || '').replace(/```(?:json)?/gi, '').trim();
+    const a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a < 0 || b <= a) throw new Error('Gemini returned an unexpected answer. Try again.');
+    return JSON.parse(t.slice(a, b + 1));
+  }
+
+  async function gemini(parts) {
+    const key = lsGet(GEMINI_KEY);
+    if (!key) throw new Error('Add your free Gemini API key in Settings → Food photo scanning first.');
+    const models = [...new Set([lsGet(GEMINI_MODEL).trim(), 'gemini-flash-latest', 'gemini-4-hydrogen', 'gemini-3.6-flash'].filter((m) => /^[a-z0-9.-]{3,60}$/i.test(m)))];
+    let lastErr = null;
+    for (const m of models) {
+      let res;
+      try {
+        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } }),
+          credentials: 'omit',
+          referrerPolicy: 'strict-origin'
+        });
+      } catch (e) {
+        throw new Error('Couldn\'t reach Gemini. Check your internet connection.');
+      }
+      if (res.ok) {
+        const j = await res.json();
+        const cand = j && j.candidates && j.candidates[0];
+        const text = cand && cand.content && Array.isArray(cand.content.parts) ? cand.content.parts.map((x) => x.text || '').join('') : '';
+        if (!text) throw new Error('Gemini didn\'t return a result (it may have declined the image). Try another photo.');
+        return parseJsonLoose(text);
+      }
+      const body = await res.text().catch(() => '');
+      if (res.status === 400 && /API_KEY_INVALID|API key not valid/i.test(body)) throw new Error('Gemini says the API key isn\'t valid. Check it in Settings.');
+      if (res.status === 429) throw new Error('You\'ve hit Gemini\'s free-tier limit. Wait a minute and try again.');
+      if (res.status === 403) throw new Error('Gemini refused the request (403). Make sure the key is for the Gemini API, and if you restricted it, that this site is allowed.');
+      lastErr = new Error(`Gemini error ${res.status} with model ${m}.`);
+      if (res.status !== 404 && res.status !== 400) throw lastErr;
+    }
+    throw lastErr || new Error('Gemini request failed.');
+  }
+
+  function loadImage(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\//.test(file.type || 'image/')) return reject(new Error('Please choose a photo.'));
+      if (file.size > 25 * 1024 * 1024) return reject(new Error('That photo is too large.'));
+      const r = new FileReader();
+      r.onerror = () => reject(new Error('Couldn\'t read that photo.'));
+      r.onload = () => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('This photo format isn\'t supported here. Try a JPEG or a screenshot.'));
+        img.src = String(r.result);
+      };
+      r.readAsDataURL(file);
+    });
+  }
+  function downscale(img, max = 1280) {
+    const k = Math.min(1, max / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round((img.naturalWidth || img.width) * k));
+    c.height = Math.max(1, Math.round((img.naturalHeight || img.height) * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.85);
+  }
+  const b64 = (dataUrl) => String(dataUrl).split(',')[1] || '';
+
+  const clean = (o) => Object.fromEntries(NUTRS.map((k) => [k, num(o && o[k], 0, 10000) ?? 0]));
+
+  async function scanPhoto(file) {
+    const hint = str($('#scan-hint').value, 200);
+    scan = { loading: 'Reading your photo…' };
+    renderScan();
+    try {
+      const img = await loadImage(file);
+      const dataUrl = downscale(img);
+      scan = { loading: 'Asking Gemini to identify the food… (a few seconds)', image: dataUrl };
+      renderScan();
+      const prompt = [
+        'You are a careful nutrition assistant. Analyze this food photo. The user mostly eats Bengali / Indian home cooking and some US packaged foods.',
+        hint ? `User's description: "${hint.replace(/"/g, '\'')}"` : 'No description was given.',
+        'If the photo shows a Nutrition Facts or Supplement Facts label, set "kind" to "label" and copy the values for ONE serving exactly as printed.',
+        'If it shows a meal or food, set "kind" to "meal". Identify the dish, then estimate each visible component\'s weight in grams AS SERVED (cooked weight).',
+        'List cooking oil / ghee / mustard oil as its own item with your best estimate. Give nutrition for each item\'s weight using standard references (USDA, Indian Food Composition Tables).',
+        'If there is no food, set "kind" to "other".',
+        'Return ONLY JSON in this shape:',
+        '{"kind":"meal|label|other","dish":"short name","confidence":"high|medium|low","items":[{"name":"...","grams":0,"calories":0,"protein":0,"carbs":0,"fat":0,"fiber":0}],"label":{"product":"","serving":"","calories":0,"protein":0,"carbs":0,"fat":0,"fiber":0},"notes":"one short sentence about what is uncertain"}'
+      ].join('\n');
+      const j = await gemini([{ inline_data: { mime_type: 'image/jpeg', data: b64(dataUrl) } }, { text: prompt }]);
+      const kind = ['meal', 'label', 'other'].includes(j.kind) ? j.kind : 'meal';
+      const items = Array.isArray(j.items) ? j.items.slice(0, 25).filter((x) => x && typeof x === 'object').map((x) => {
+        const base = clean(x);
+        const g0 = num(x.grams, 0, 5000) || 0;
+        return { name: str(x.name, 80) || 'Item', g0, grams: g0, base };
+      }) : [];
+      scan = {
+        kind, image: dataUrl, dish: str(j.dish, 80) || (kind === 'label' ? 'Packaged food' : 'Meal'),
+        confidence: ['high', 'medium', 'low'].includes(j.confidence) ? j.confidence : 'medium',
+        notes: str(j.notes, 240), items, portion: 1, servings: 1,
+        label: j.label && typeof j.label === 'object' ? Object.assign({ product: str(j.label.product, 80), serving: str(j.label.serving, 60) }, clean(j.label)) : null
+      };
+      if (kind === 'label' && !scan.label) scan.kind = 'other';
+      if (kind === 'meal' && !items.length) scan.kind = 'other';
+    } catch (e) {
+      scan = { error: e.message || 'Something went wrong.', image: scan && scan.image };
+    }
+    renderScan();
+  }
+
+  async function detectBarcode(img) {
+    if ('BarcodeDetector' in window) {
+      try {
+        const d = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+        const r = await d.detect(img);
+        if (r && r[0] && /^\d{8,14}$/.test(r[0].rawValue)) return r[0].rawValue;
+      } catch (e) { /* fall through */ }
+    }
+    if (lsGet(GEMINI_KEY)) {
+      const j = await gemini([{ inline_data: { mime_type: 'image/jpeg', data: b64(downscale(img, 1600)) } },
+        { text: 'Read the barcode number (the EAN/UPC digits printed under the barcode) in this image. Return ONLY JSON: {"barcode":"digits, or empty string if unreadable"}' }]);
+      const code = String(j.barcode || '').replace(/\D/g, '');
+      if (code.length >= 8 && code.length <= 14) return code;
+    }
+    return null;
+  }
+
+  async function lookupBarcode(code, image) {
+    scan = { loading: `Looking up ${code} in Open Food Facts…`, image };
+    renderScan();
+    const tries = [code];
+    if (code.length === 12) tries.push('0' + code);
+    try {
+      for (const c of tries) {
+        const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=product_name,brands,serving_size,serving_quantity,nutriments`, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+        if (!res.ok) continue;
+        const j = await res.json();
+        if (j && j.status === 1 && j.product) {
+          const n = j.product.nutriments || {};
+          const kcal = num(n['energy-kcal_100g'], 0, 1000) ?? (num(n.energy_100g, 0, 5000) != null ? num(n.energy_100g, 0, 5000) / 4.184 : 0);
+          const per100 = { calories: kcal, protein: num(n.proteins_100g, 0, 100) ?? 0, carbs: num(n.carbohydrates_100g, 0, 100) ?? 0, fat: num(n.fat_100g, 0, 100) ?? 0, fiber: num(n.fiber_100g, 0, 100) ?? 0 };
+          const sq = num(j.product.serving_quantity, 1, 2000);
+          scan = { kind: 'barcode', image, code: c, dish: str(j.product.product_name, 80) || `Product ${c}`, brand: str(j.product.brands, 80),
+            serving: str(j.product.serving_size, 60), per100, grams: sq || 100, hasServing: !!sq };
+          renderScan();
+          return;
+        }
+      }
+      scan = { error: `Barcode ${code} isn't in Open Food Facts yet. Take a photo of the Nutrition Facts label with "Photo" instead, and Gemini will read it.`, image };
+    } catch (e) {
+      scan = { error: 'Couldn\'t reach Open Food Facts. Check your connection.', image };
+    }
+    renderScan();
+  }
+
+  async function scanBarcodePhoto(file) {
+    scan = { loading: 'Reading the barcode…' };
+    renderScan();
+    try {
+      const img = await loadImage(file);
+      const preview = downscale(img, 480);
+      const code = await detectBarcode(img);
+      if (!code) {
+        scan = { error: lsGet(GEMINI_KEY) ? 'Couldn\'t read that barcode. Try a closer, sharper photo, or type the number below.' : 'This browser can\'t read barcodes from photos by itself. Type the number below, or add a Gemini key in Settings so it can read them.', image: preview };
+        renderScan();
+        return;
+      }
+      await lookupBarcode(code, preview);
+    } catch (e) {
+      scan = { error: e.message || 'Something went wrong.' };
+      renderScan();
+    }
+  }
+
+  function scanTotals() {
+    if (!scan) return null;
+    if (scan.kind === 'meal') {
+      const t = Object.fromEntries(NUTRS.map((k) => [k, 0]));
+      for (const it of scan.items) {
+        const f = it.g0 > 0 ? (it.grams || 0) / it.g0 : 1;
+        for (const k of NUTRS) t[k] += it.base[k] * f;
+      }
+      return scale(t, scan.portion || 1);
+    }
+    if (scan.kind === 'label' && scan.label) return scale(clean(scan.label), scan.servings || 1);
+    if (scan.kind === 'barcode') return scale(scan.per100, (scan.grams || 0) / 100);
+    return null;
+  }
+
+  function renderScan() {
+    const host = clear($('#scan-result'));
+    if (!scan) return;
+    const thumb = scan.image ? el('img', { src: scan.image, alt: 'Your photo', class: 'scan-thumb' }) : null;
+    if (scan.loading) { host.append(el('div', { class: 'scan-head' }, thumb, el('p', { class: 'scan-loading', text: scan.loading }))); return; }
+    if (scan.error) { host.append(el('div', { class: 'scan-head' }, thumb, el('p', { class: 'warn-text', text: scan.error }))); return; }
+    if (scan.kind === 'other') { host.append(el('div', { class: 'scan-head' }, thumb, el('p', { class: 'warn-text', text: 'Gemini didn\'t find food or a nutrition label in that photo. Try another angle, or add a description.' }))); return; }
+
+    const sub = scan.kind === 'meal' ? `Photo estimate · ${scan.confidence} confidence` : scan.kind === 'label' ? 'Read from the label' : [scan.brand, `barcode ${scan.code}`].filter(Boolean).join(' · ');
+    host.append(el('div', { class: 'scan-head' }, thumb,
+      el('div', null, el('div', { class: 'scan-title', text: scan.kind === 'label' && scan.label.product ? scan.label.product : scan.dish }),
+        el('div', { class: 'hint', text: sub }), scan.notes ? el('div', { class: 'hint', text: scan.notes }) : null)));
+
+    const numInput = (value, min, max, step, onChange, label) => {
+      const n = el('input', { type: 'number', min: String(min), max: String(max), step: String(step), 'aria-label': label });
+      n.value = String(value);
+      n.addEventListener('change', () => { onChange(num(n.value, min, max)); renderScan(); });
+      return n;
+    };
+
+    if (scan.kind === 'meal') {
+      const rows = scan.items.map((it) => {
+        const f = it.g0 > 0 ? (it.grams || 0) / it.g0 : 1;
+        return [it.name, td(numInput(Math.round(it.grams), 0, 5000, 1, (v) => { it.grams = v ?? 0; }, `Grams of ${it.name}`)),
+          td(fmt(it.base.fiber * f), 'num'), td(fmt(it.base.protein * f), 'num'), td(fmt(it.base.calories * f, 0), 'num')];
+      });
+      const t = table(['Item', 'Grams', { label: 'Fiber', num: true }, { label: 'Protein', num: true }, { label: 'kcal', num: true }], rows);
+      t.classList.add('plan-table');
+      host.append(el('div', { class: 'table-wrap' }, t),
+        el('div', { class: 'actions' }, el('label', { class: 'check' }, 'Portion I ate (× the plate)', numInput(scan.portion, 0.1, 5, 0.25, (v) => { scan.portion = v || 1; }, 'Portion multiplier'))));
+    } else if (scan.kind === 'label') {
+      host.append(el('p', { class: 'hint', text: `Per serving${scan.label.serving ? ' (' + scan.label.serving + ')' : ''}: ${macroLine(clean(scan.label))}` }),
+        el('div', { class: 'actions' }, el('label', { class: 'check' }, 'Servings I had', numInput(scan.servings, 0.25, 10, 0.25, (v) => { scan.servings = v || 1; }, 'Servings'))));
+    } else if (scan.kind === 'barcode') {
+      host.append(el('p', { class: 'hint', text: `Per 100 g: ${macroLine(scale(scan.per100, 1))}${scan.serving ? ' · label serving: ' + scan.serving : ''}` }),
+        el('div', { class: 'actions' }, el('label', { class: 'check' }, 'Amount I had (g or mL)', numInput(Math.round(scan.grams), 1, 3000, 1, (v) => { scan.grams = v || 100; }, 'Grams eaten'))));
+    }
+
+    const tot = scanTotals();
+    fill(host, ...host.childNodes, el('p', { class: 'verdict', text: `You ate about: ${macroLine(tot)}` }),
+      el('div', { class: 'actions' },
+        el('button', { type: 'button', class: 'btn', onclick: () => {
+          const name = scan.kind === 'label' && scan.label.product ? scan.label.product : scan.dish;
+          S.foods.push({ id: uid(), date: foodDay, meal: $('#form-food').meal.value || guessMeal(), item: name + (scan.kind === 'meal' ? ' (photo estimate)' : ''),
+            protein: tot.protein, fiber: tot.fiber, carbs: tot.carbs, fat: tot.fat, calories: Math.round(tot.calories),
+            notes: scan.kind === 'meal' ? 'Gemini photo scan' : scan.kind === 'label' ? 'Label scan' : 'Barcode · Open Food Facts' });
+          save(); renderAll(); toast(`Logged ${name}`);
+          scan = null; renderScan();
+        } }, 'Add to food log'),
+        el('button', { type: 'button', class: 'btn ghost', onclick: () => { scan = null; renderScan(); } }, 'Discard')),
+      scan.kind === 'meal' ? el('p', { class: 'note', text: 'Photo estimates can be off by 20–40%, especially for oil and hidden ingredients. Adjust the grams if you know them.' }) : null);
+  }
+
+  function renderGeminiSettings() {
+    const has = !!lsGet(GEMINI_KEY);
+    $('#gemini-status').textContent = has ? 'Key saved in this browser ✓' : 'No key yet';
+    $('#form-gemini').model.value = lsGet(GEMINI_MODEL);
+    $('#form-gemini').key.placeholder = has ? '•••••••• (saved, paste a new one to replace)' : 'Paste your key (starts with AIza…)';
+    $('#scan-key-hint').hidden = has;
+  }
+
+  function bindScan() {
+    $('#scan-photo').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) scanPhoto(f); });
+    $('#scan-barcode').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) scanBarcodePhoto(f); });
+    $('#form-barcode').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const code = String(e.target.code.value).replace(/\D/g, '');
+      if (code.length < 8 || code.length > 14) return bad('Enter the 8–14 digit number under the barcode.');
+      lookupBarcode(code, null);
+    });
+    $('#form-gemini').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const k = String(e.target.key.value).trim();
+      const m = String(e.target.model.value).trim();
+      if (k && !/^[A-Za-z0-9_-]{20,120}$/.test(k)) return bad('That doesn\'t look like a Gemini API key.');
+      if (m && !/^[a-z0-9.-]{3,60}$/i.test(m)) return bad('That model name doesn\'t look right. Leave it empty to use the default.');
+      if (k) lsSet(GEMINI_KEY, k);
+      lsSet(GEMINI_MODEL, m);
+      e.target.key.value = '';
+      renderGeminiSettings();
+      toast('Saved');
+    });
+    $('#btn-gemini-test').addEventListener('click', async () => {
+      $('#gemini-status').textContent = 'Testing…';
+      try {
+        const j = await gemini([{ text: 'Reply with ONLY this JSON: {"ok":true}' }]);
+        $('#gemini-status').textContent = j && j.ok ? 'Works! Gemini is connected ✓' : 'Connected, but got an odd reply.';
+      } catch (err) { $('#gemini-status').textContent = err.message; }
+    });
+    $('#btn-gemini-forget').addEventListener('click', () => {
+      if (!confirm('Remove your Gemini key from this browser?')) return;
+      lsSet(GEMINI_KEY, ''); renderGeminiSettings(); toast('Key removed');
+    });
+    renderGeminiSettings();
+  }
+
   // ---------- render: workouts ----------
   function renderWorkouts() {
     const today = todayStr();
@@ -1584,6 +1876,7 @@
     buildLibrary();
     buildMenus();
     bindRecipe();
+    bindScan();
     fillProfileForm();
     fillRxForm();
     renderPlanEditor();
