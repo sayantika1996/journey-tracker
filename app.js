@@ -9,7 +9,7 @@
     ['reflux', 'Reflux'], ['fatigue', 'Fatigue'], ['headache', 'Headache']
   ];
   const MEALS = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Shake / drink'];
-  const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+  const MAX_IMPORT_BYTES = 150 * 1024 * 1024;
 
   // p = protein g, k = kcal, c = carbs g, f = fat g, fb = fiber g; null = unknown (check label)
   const FOODS = [
@@ -859,6 +859,7 @@
   // ---------- render: weight ----------
   const MEAS = [['waist', 'Waist'], ['hips', 'Hips'], ['chest', 'Chest'], ['arm', 'Upper arm'], ['thigh', 'Thigh'], ['bodyFat', 'Body fat %']];
   function renderWeight() {
+    renderPhotos();
     weightChart($('#weight-chart'));
     const asc = byDate(S.weights);
     const ms = clear($('#measure-summary'));
@@ -1489,6 +1490,173 @@
     renderGeminiSettings();
   }
 
+  // ---------- progress photos (IndexedDB on this device only; never uploaded) ----------
+  const PHOTO_DB = 'tirzTrackerPhotos';
+  const PHOTO_STORE = 'photos';
+  const POSES = ['Front', 'Side', 'Back', 'Other'];
+  let photos = [];
+  let photosShown = false;
+  let lightboxId = null;
+
+  const isImgData = (x) => typeof x === 'string' && x.length < 8e6 && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
+  const validPhoto = (p) => p && typeof p.id === 'string' && isDate(p.date) && isImgData(p.full) && isImgData(p.thumb);
+  const cleanPhoto = (p) => ({ id: p.id, date: p.date, pose: POSES.includes(p.pose) ? p.pose : 'Other', notes: str(p.notes, 200), added: str(p.added, 30), full: p.full, thumb: p.thumb });
+
+  function idb() {
+    return new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) return reject(new Error('This browser can\'t store photos.'));
+      const r = indexedDB.open(PHOTO_DB, 1);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(PHOTO_STORE)) r.result.createObjectStore(PHOTO_STORE, { keyPath: 'id' }); };
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error || new Error('Couldn\'t open photo storage.'));
+    });
+  }
+  async function idbTx(mode, fn) {
+    const db = await idb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(PHOTO_STORE, mode);
+      const store = tx.objectStore(PHOTO_STORE);
+      let out;
+      const req = fn(store);
+      if (req) req.onsuccess = () => { out = req.result; };
+      tx.oncomplete = () => { db.close(); resolve(out); };
+      tx.onerror = () => { db.close(); reject(tx.error || new Error('Photo storage error.')); };
+      tx.onabort = () => { db.close(); reject(tx.error || new Error('Photo storage is full or blocked.')); };
+    });
+  }
+  const idbAll = () => idbTx('readonly', (s) => s.getAll()).then((r) => r || []);
+  const idbPut = (p) => idbTx('readwrite', (s) => { s.put(p); });
+  const idbDel = (id) => idbTx('readwrite', (s) => { s.delete(id); });
+  const idbClear = () => idbTx('readwrite', (s) => { s.clear(); });
+
+  async function loadPhotos() {
+    try { photos = (await idbAll()).filter(validPhoto).map(cleanPhoto); } catch (e) { photos = []; }
+    photos.sort((a, b) => (b.date + b.added).localeCompare(a.date + a.added));
+    renderPhotos();
+  }
+
+  function weightNear(date) {
+    let best = null;
+    for (const w of weightsSorted()) {
+      const dd = Math.abs(diffDays(w.date, date));
+      if (dd <= 3 && (!best || dd < best.dd)) best = { dd, w: num(w.weight) };
+    }
+    return best ? best.w : null;
+  }
+  const photoLabel = (p) => { const w = weightNear(p.date); return `${fmtDate(p.date)} · ${p.pose}${w != null ? ` · ${fmt(w)} ${wu()}` : ''}`; };
+
+  async function addPhoto(file) {
+    const f = $('#form-photo');
+    const date = isDate(f.date.value) ? f.date.value : todayStr();
+    const status = $('#photo-status');
+    status.textContent = 'Saving…';
+    try {
+      const img = await loadImage(file);
+      const p = { id: uid(), date, pose: POSES.includes(f.pose.value) ? f.pose.value : 'Other', notes: str(f.notes.value, 200),
+        added: new Date().toISOString(), full: downscale(img, 1400), thumb: downscale(img, 360) };
+      await idbPut(p);
+      f.notes.value = '';
+      status.textContent = '';
+      await loadPhotos();
+      toast('Photo saved on this device 🔒');
+    } catch (e) {
+      status.textContent = e.message || 'Couldn\'t save that photo.';
+    }
+  }
+
+  function renderPhotos() {
+    const tgl = $('#btn-photos-toggle');
+    tgl.textContent = photosShown ? 'Hide photos' : 'Show photos';
+    tgl.hidden = !photos.length;
+    const last = photos[0];
+    $('#photo-last').textContent = last
+      ? `${plural(photos.length, 'photo')} · last on ${fmtDate(last.date)}${diffDays(last.date, todayStr()) >= 21 ? ', time for a new one!' : ''}`
+      : '';
+
+    // compare
+    const cmp = clear($('#photo-compare'));
+    if (photos.length >= 2) {
+      const asc = [...photos].reverse();
+      const pick = (pose) => asc.filter((p) => p.pose === pose);
+      const front = pick('Front');
+      const defA = (front.length >= 2 ? front : asc)[0];
+      const pool = front.length >= 2 ? front : asc;
+      const defB = pool[pool.length - 1];
+      const mkSel = (val) => {
+        const s = el('select', { 'aria-label': 'Photo to compare' }, photos.map((p) => el('option', { value: p.id, text: photoLabel(p) })));
+        s.value = val;
+        s.addEventListener('change', drawCompare);
+        return s;
+      };
+      const selA = mkSel(cmp.dataset.a && photos.some((p) => p.id === cmp.dataset.a) ? cmp.dataset.a : defA.id);
+      const selB = mkSel(cmp.dataset.b && photos.some((p) => p.id === cmp.dataset.b) ? cmp.dataset.b : defB.id);
+      const view = el('div', { class: 'compare' });
+      const diff = el('p', { class: 'verdict' });
+      function drawCompare() {
+        cmp.dataset.a = selA.value; cmp.dataset.b = selB.value;
+        const a = photos.find((p) => p.id === selA.value), b = photos.find((p) => p.id === selB.value);
+        const [x, y] = a.date <= b.date ? [a, b] : [b, a];
+        const fig = (p, tag) => el('figure', { class: photosShown ? '' : 'blurred' },
+          el('img', { src: photosShown ? p.full : p.thumb, alt: `${tag} photo, ${fmtDate(p.date)}` }),
+          el('figcaption', null, el('b', { text: tag }), ` ${fmtShort(p.date)}`, weightNear(p.date) != null ? ` · ${fmt(weightNear(p.date))} ${wu()}` : ''));
+        fill(view, fig(x, 'Before'), fig(y, 'After'));
+        const wx = weightNear(x.date), wy = weightNear(y.date);
+        const days = diffDays(x.date, y.date);
+        const dw = wx != null && wy != null ? Math.round((wy - wx) * 10) / 10 : null;
+        diff.textContent = (dw == null ? '' : dw === 0 ? 'No weight change · ' : `${dw < 0 ? '−' : '+'}${fmt(Math.abs(dw))} ${wu()} · `) +
+          (days >= 7 ? `${fmt(days / 7, 1)} weeks apart` : plural(days, 'day') + ' apart') + (photosShown ? '' : ' · tap Show photos to see them clearly');
+      }
+      drawCompare();
+      cmp.append(el('h3', { text: 'Compare' }), el('div', { class: 'form-grid' }, el('label', null, 'Before', selA), el('label', null, 'After', selB)), view, diff);
+    }
+
+    // gallery
+    const gal = clear($('#photo-gallery'));
+    if (!photos.length) { gal.append(el('p', { class: 'empty', text: 'No photos yet. Your first one is your "before". Future you will be glad you took it.' })); return; }
+    const byDate = new Map();
+    for (const p of photos) { if (!byDate.has(p.date)) byDate.set(p.date, []); byDate.get(p.date).push(p); }
+    for (const [date, list] of byDate) {
+      const w = weightNear(date);
+      gal.append(el('div', { class: 'photo-day' },
+        el('h3', { text: `${fmtDate(date)}${w != null ? ' · ' + fmt(w) + ' ' + wu() : ''}` }),
+        el('div', { class: 'photo-grid' }, list.map((p) => el('button', { type: 'button', class: 'photo-thumb' + (photosShown ? '' : ' blurred'), 'aria-label': `Open ${p.pose} photo from ${fmtDate(p.date)}`, onclick: () => openLightbox(p.id) },
+          el('img', { src: p.thumb, alt: '' }), el('span', { class: 'photo-pose', text: p.pose }))))));
+    }
+  }
+
+  function openLightbox(id) {
+    const i = photos.findIndex((p) => p.id === id);
+    if (i < 0) return;
+    lightboxId = id;
+    const p = photos[i];
+    const lb = $('#lightbox');
+    const go = (d) => { const n = photos[i + d]; if (n) openLightbox(n.id); };
+    fill(lb, el('div', { class: 'lb-inner', role: 'dialog', 'aria-label': 'Progress photo' },
+      el('img', { src: p.full, alt: `${p.pose} photo from ${fmtDate(p.date)}` }),
+      el('div', { class: 'lb-cap' }, el('b', { text: photoLabel(p) }), p.notes ? el('div', { class: 'hint', text: p.notes }) : null),
+      el('div', { class: 'actions lb-actions' },
+        el('button', { type: 'button', class: 'btn ghost small', disabled: i >= photos.length - 1, onclick: () => go(1) }, '‹ Older'),
+        el('button', { type: 'button', class: 'btn ghost small', disabled: i <= 0, onclick: () => go(-1) }, 'Newer ›'),
+        el('button', { type: 'button', class: 'btn danger small', onclick: async () => {
+          if (!confirm('Delete this photo from this device?')) return;
+          await idbDel(p.id); closeLightbox(); await loadPhotos();
+        } }, 'Delete'),
+        el('button', { type: 'button', class: 'btn small', onclick: closeLightbox }, 'Close'))));
+    lb.hidden = false;
+  }
+  function closeLightbox() { $('#lightbox').hidden = true; clear($('#lightbox')); lightboxId = null; }
+
+  function bindPhotos() {
+    $('#form-photo').date.value = todayStr();
+    $('#form-photo').addEventListener('submit', (e) => e.preventDefault());
+    $('#photo-file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) addPhoto(f); });
+    $('#btn-photos-toggle').addEventListener('click', () => { photosShown = !photosShown; renderPhotos(); });
+    $('#lightbox').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeLightbox(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lightboxId) closeLightbox(); });
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    loadPhotos();
+  }
+
   // ---------- render: workouts ----------
   function renderWorkouts() {
     const today = todayStr();
@@ -1817,10 +1985,14 @@
       toast('Suggested 1.2 g/kg of goal weight. Confirm with your provider.');
     });
 
-    $('#btn-export').addEventListener('click', () => {
+    $('#btn-export').addEventListener('click', async () => {
       S.meta.lastBackup = todayStr();
       save();
-      const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+      const out = Object.assign({}, S);
+      if ($('#export-photos').checked) {
+        try { out.photos = (await idbAll()).filter(validPhoto).map(cleanPhoto); } catch (err) { out.photos = []; }
+      }
+      const blob = new Blob([JSON.stringify(out)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = el('a', { href: url, download: `tirzepatide-tracker-backup-${todayStr()}.json` });
       document.body.append(a); a.click(); a.remove();
@@ -1833,20 +2005,29 @@
       if (!file) return;
       if (file.size > MAX_IMPORT_BYTES) return bad('That file is too large to be a tracker backup.');
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         let data;
         try { data = JSON.parse(String(reader.result)); } catch (err) { return bad('That file isn\'t a valid backup (JSON).'); }
         if (!data || typeof data !== 'object' || !data.profile) return bad('That file doesn\'t look like a tracker backup.');
         if (!confirm('Replace ALL current data with this backup?')) return;
         S = normalize(data);
-        save(); fillProfileForm(); fillRxForm(); renderPlanEditor(); resetInjectionForm(); renderAll(); toast('Backup restored');
+        save(); fillProfileForm(); fillRxForm(); renderPlanEditor(); resetInjectionForm(); renderAll();
+        if (Array.isArray(data.photos) && data.photos.length) {
+          try {
+            await idbClear();
+            for (const ph of data.photos.slice(0, 1000)) if (validPhoto(ph)) await idbPut(cleanPhoto(ph));
+          } catch (err) { alert('Your data was restored, but the photos couldn\'t be saved (storage may be full).'); }
+          await loadPhotos();
+        }
+        toast('Backup restored');
       };
       reader.readAsText(file);
     });
     $('#btn-reset').addEventListener('click', () => {
-      if (!confirm('Erase ALL tracker data in this browser? Export a backup first if you might want it.')) return;
+      if (!confirm('Erase ALL tracker data in this browser, including progress photos? Export a backup first if you might want it.')) return;
       if (!confirm('Are you sure? This cannot be undone.')) return;
       S = defaults();
+      idbClear().catch(() => {}).then(loadPhotos);
       save(); fillProfileForm(); fillRxForm(); renderPlanEditor(); resetInjectionForm(); renderAll(); toast('All data erased');
     });
   }
@@ -1877,6 +2058,7 @@
     buildMenus();
     bindRecipe();
     bindScan();
+    bindPhotos();
     fillProfileForm();
     fillRxForm();
     renderPlanEditor();

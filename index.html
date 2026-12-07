@@ -12,9 +12,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My Journey">
 <title>My Tirzepatide Journey</title>
-<link rel="stylesheet" href="styles.css?v=13">
-<script src="ingredients.js?v=12" defer></script>
-<script src="app.js?v=13" defer></script>
+<link rel="stylesheet" href="styles.css?v=14">
+<script src="ingredients.js?v=14" defer></script>
+<script src="app.js?v=14" defer></script>
 </head>
 <body>
 <header class="app-header">
@@ -141,6 +141,18 @@
       <div class="actions span-2"><button type="submit" class="btn">Save</button></div>
     </form>
     <p class="note">Weigh at the same time each day, ideally in the morning after the bathroom and before eating. Daily swings of 1–3 lb are normal, so watch the trend. Take measurements every 2–4 weeks.</p>
+  </div>
+  <div class="card" id="photos-card">
+    <div class="card-head"><h2>Progress photos</h2><button type="button" class="btn ghost small" id="btn-photos-toggle" hidden>Show photos</button></div>
+    <form id="form-photo" class="form-grid three" autocomplete="off">
+      <label>Date<input type="date" name="date"></label>
+      <label>Pose<select name="pose"><option>Front</option><option>Side</option><option>Back</option><option>Other</option></select></label>
+      <label>Notes <span class="hint">(optional)</span><input type="text" name="notes" maxlength="200" placeholder="e.g. same leggings, morning light"></label>
+      <div class="actions span-3"><label class="btn file-btn">Add a photo<input type="file" id="photo-file" accept="image/*"></label><span class="hint" id="photo-status"></span><span class="hint" id="photo-last"></span></div>
+    </form>
+    <p class="note">🔒 Photos are stored only on this device. They're never uploaded or sent to Gemini, and they stay blurred until you tap <b>Show photos</b>. <b>Tip:</b> take Front, Side and Back every 2–4 weeks, in the same spot, light and outfit.</p>
+    <div id="photo-compare"></div>
+    <div id="photo-gallery"></div>
   </div>
   <div class="card"><h2>Trend</h2><div id="weight-chart" class="chart"></div></div>
   <div class="card"><h2>Measurement changes</h2><div id="measure-summary"></div></div>
@@ -624,6 +636,7 @@
     <p>Everything is saved only in this browser on this computer. Nothing is uploaded anywhere. Clearing your browser data will erase it, so <b>export a backup now and then</b> (and keep it somewhere safe, like iCloud Drive).</p>
     <p id="backup-status" class="hint"></p>
     <div class="actions">
+      <label class="check"><input type="checkbox" id="export-photos" checked> Include progress photos</label>
       <button type="button" class="btn" id="btn-export">Export backup (.json)</button>
       <label class="btn ghost file-btn">Import backup<input type="file" id="file-import" accept="application/json,.json"></label>
       <button type="button" class="btn danger" id="btn-reset">Erase all data</button>
@@ -632,6 +645,8 @@
 </section>
 
 </main>
+
+<div class="lightbox" id="lightbox" hidden></div>
 
 <footer class="wrap foot">
   <p>Personal tracking tool, not medical advice. Always follow your Fridays Health prescription and care team.</p>
