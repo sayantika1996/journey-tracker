@@ -1,28 +1,35 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#5b2fc9">
+<meta name="theme-color" content="#f7f2ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1a17" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My Journey">
 <title>My Tirzepatide Journey</title>
-<link rel="stylesheet" href="styles.css?v=8">
-<script src="ingredients.js?v=8" defer></script>
-<script src="app.js?v=8" defer></script>
+<link rel="stylesheet" href="styles.css?v=11">
+<script src="ingredients.js?v=10" defer></script>
+<script src="app.js?v=11" defer></script>
 </head>
 <body>
 <header class="app-header">
-  <div class="wrap">
-    <h1>My Tirzepatide Journey</h1>
-    <p class="sub">Fridays Health program · private log, saved only in this browser</p>
+  <div class="wrap head-row">
+    <div class="brand">
+      <span class="logo" id="logo" aria-hidden="true"></span>
+      <div>
+        <h1>My Journey</h1>
+        <p class="sub">Tirzepatide · Fridays program</p>
+      </div>
+    </div>
+    <span class="private-pill" title="Your logs are saved only in this browser">Private · on this device</span>
   </div>
   <nav class="tabs wrap" aria-label="Sections">
-    <button type="button" data-tab="dashboard">Dashboard</button>
+    <button type="button" data-tab="dashboard">Home</button>
     <button type="button" data-tab="doses">Doses</button>
     <button type="button" data-tab="weight">Weight</button>
     <button type="button" data-tab="food">Food</button>
@@ -33,6 +40,23 @@
     <button type="button" data-tab="settings">Settings</button>
   </nav>
 </header>
+
+<nav class="bottom-nav" aria-label="Sections">
+  <button type="button" data-tab="dashboard">Home</button>
+  <button type="button" data-tab="doses">Dose</button>
+  <button type="button" data-tab="food">Food</button>
+  <button type="button" data-tab="checkin">Check-in</button>
+  <button type="button" data-more="true">More</button>
+</nav>
+<div class="more-sheet" id="more-sheet" hidden>
+  <div class="sheet" role="dialog" aria-label="More sections">
+    <button type="button" data-tab="weight">Weight</button>
+    <button type="button" data-tab="workouts">Workouts</button>
+    <button type="button" data-tab="fridays">Fridays</button>
+    <button type="button" data-tab="guide">Guide</button>
+    <button type="button" data-tab="settings">Settings</button>
+  </div>
+</div>
 
 <main class="wrap">
 
@@ -46,7 +70,14 @@
     It has been a while since your last backup. Your data lives only in this browser.
     <button type="button" class="link" data-goto="settings">Export a backup</button>.
   </div>
-  <p id="dash-week" class="eyebrow"></p>
+  <div class="hero">
+    <div class="hero-text">
+      <p class="hello" id="dash-hello"></p>
+      <h2 class="hero-title" id="dash-week"></h2>
+      <p class="hero-sub" id="dash-sub"></p>
+    </div>
+    <div class="hero-ring" id="hero-ring"></div>
+  </div>
   <div id="dash-stats" class="stats"></div>
 
   <div class="grid-2">
@@ -120,10 +151,10 @@
 <section id="tab-food" class="tab" hidden>
   <div class="card">
     <div class="day-nav">
-      <button type="button" class="btn ghost" id="food-prev" aria-label="Previous day">‹</button>
+      <button type="button" class="btn ghost small" id="food-prev" aria-label="Previous day">‹</button>
       <input type="date" id="food-day">
-      <button type="button" class="btn ghost" id="food-next" aria-label="Next day">›</button>
-      <button type="button" class="btn ghost" id="food-today">Today</button>
+      <button type="button" class="btn ghost small" id="food-next" aria-label="Next day">›</button>
+      <button type="button" class="btn ghost small" id="food-today">Today</button>
     </div>
     <div id="food-totals"></div>
   </div>
@@ -529,6 +560,7 @@
     <h2>My profile &amp; targets</h2>
     <form id="form-profile" class="form-grid three" autocomplete="off">
       <label>Name<input type="text" name="name" maxlength="60"></label>
+      <label>Appearance<select name="theme"><option value="light">Light (cream)</option><option value="dark">Dark</option><option value="auto">Match my device</option></select></label>
       <label>Units<select name="units"><option value="lb">Pounds / inches</option><option value="kg">Kilograms / cm</option></select></label>
       <label>Journey start date<input type="date" name="startDate"></label>
       <label>Start weight (<span class="u-w"></span>)<input type="number" name="startWeight" step="0.1" min="40" max="1000"></label>

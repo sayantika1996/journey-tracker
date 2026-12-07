@@ -157,6 +157,44 @@
     if (text != null) n.textContent = text;
     return n;
   }
+  const ICONS = {
+    dashboard: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+    doses: 'M18 2l4 4M17 7l3-3M19 9 8.7 19.3a1 1 0 0 1-1.4 0l-2.6-2.6a1 1 0 0 1 0-1.4L15 5m-6 6 4 4M5 19l-3 3M14 4l6 6',
+    weight: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 10a4 4 0 0 1 8 0m-4 0 1.6-2.2',
+    food: 'M3 11h18a9 9 0 0 1-18 0zM8 7c0-1.5 1.5-1.5 1.5-3M12.5 7c0-1.5 1.5-1.5 1.5-3',
+    workouts: 'M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11',
+    checkin: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z',
+    fridays: 'M9 3h6a1 1 0 0 1 1 1v1H8V4a1 1 0 0 1 1-1zM8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M9 12h6M9 16h4',
+    guide: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z',
+    settings: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
+    more: 'M5 12h.01M12 12h.01M19 12h.01',
+    leaf: 'M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10zM2 21c0-3 1.9-5.4 5.1-6'
+  };
+  function icon(name, size = 20) {
+    const s = sv('svg', { class: 'icon', viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor',
+      'stroke-width': name === 'more' ? 3 : 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+    s.append(sv('path', { d: ICONS[name] || ICONS.more }));
+    return s;
+  }
+  function ring(label, val, target, unit, color, sub) {
+    const R = 34, C = 2 * Math.PI * R;
+    const t = num(target, 0.0001);
+    const v = num(val) ?? 0;
+    const pct = t ? Math.max(0, Math.min(1, v / t)) : 0;
+    const s = sv('svg', { viewBox: '0 0 86 86', role: 'img', 'aria-label': `${label}: ${fmt(v, 0)}${t ? ' of ' + fmt(t, 0) : ''} ${unit}` });
+    s.append(sv('circle', { cx: 43, cy: 43, r: R, fill: 'none', class: 'r-track', 'stroke-width': 8 }));
+    if (pct > 0) {
+      const arc = sv('circle', { cx: 43, cy: 43, r: R, fill: 'none', 'stroke-width': 8, 'stroke-linecap': 'round',
+        'stroke-dasharray': C.toFixed(2), 'stroke-dashoffset': (C * (1 - pct)).toFixed(2), transform: 'rotate(-90 43 43)' });
+      arc.style.stroke = color;
+      s.append(arc);
+    }
+    s.append(sv('text', { x: 43, y: 46, 'text-anchor': 'middle', class: 'r-val', 'font-size': v >= 1000 ? 14 : 18 }, fmt(v, 0)));
+    s.append(sv('text', { x: 43, y: 60, 'text-anchor': 'middle', class: 'r-unit', 'font-size': 9 }, unit));
+    return el('div', { class: 'ring' }, s, label ? el('div', { class: 'r-label', text: label }) : null,
+      el('div', { class: 'r-sub', text: sub != null ? sub : (t ? `of ${fmt(t, 0)}` : 'no target') }));
+  }
+
 
   let toastTimer;
   function toast(msg) {
@@ -174,7 +212,7 @@
       version: 1,
       profile: {
         name: '', units: 'lb', startDate: todayStr(), startWeight: '', goalWeight: '', height: '',
-        injectionDay: '', proteinTarget: 100, fiberTarget: 30, waterTarget: 8, stepGoal: 7000, calorieTarget: '', carbTarget: '', fatTarget: ''
+        injectionDay: '', proteinTarget: 100, fiberTarget: 30, waterTarget: 8, stepGoal: 7000, calorieTarget: '', carbTarget: '', fatTarget: '', theme: 'light'
       },
       meta: { lastBackup: '' },
       plan: { vialMl: 1, levels: [] },
@@ -210,6 +248,7 @@
     if (!obj || typeof obj !== 'object') return d;
     if (obj.profile && typeof obj.profile === 'object') Object.assign(d.profile, pick(obj.profile, Object.keys(d.profile)));
     if (d.profile.units !== 'kg') d.profile.units = 'lb';
+    if (!['light', 'dark', 'auto'].includes(d.profile.theme)) d.profile.theme = 'light';
     if (obj.meta && typeof obj.meta === 'object') Object.assign(d.meta, pick(obj.meta, Object.keys(d.meta)));
     for (const k of ['injections', 'weights', 'foods', 'workouts', 'checkins', 'vials']) d[k] = cleanList(obj[k]);
     if (obj.plan && typeof obj.plan === 'object') {
@@ -516,10 +555,9 @@
 
     const js = journeyStart();
     const d = js ? diffDays(js, today) : null;
-    const hi = p.name ? `Hi ${p.name}! ` : '';
-    $('#dash-week').textContent = d != null && d >= 0
-      ? `${hi}Week ${Math.floor(d / 7) + 1}, day ${(d % 7) + 1} of your journey`
-      : `${hi}Your journey starts ${js ? fmtDate(js) : 'soon'}`;
+    const hr = new Date().getHours();
+    $('#dash-hello').textContent = `Good ${hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : 'evening'}${p.name ? ', ' + p.name : ''}`;
+    $('#dash-week').textContent = d != null && d >= 0 ? `Week ${Math.floor(d / 7) + 1} · Day ${(d % 7) + 1}` : 'Getting ready';
 
     const start = startWeight(), cur = currentWeight(), goal = num(p.goalWeight);
     const lost = start != null && cur != null ? start - cur : null;
@@ -531,6 +569,10 @@
     const levels = doseLevels();
     const lvl = levels[levels.length - 1];
     const b = bmi(cur);
+    $('#dash-sub').textContent = start != null && goal != null
+      ? `${fmt(cur)} ${wu()} now · ${toGoal > 0 ? `${fmt(toGoal)} ${wu()} to your ${fmt(goal)} ${wu()} goal` : 'goal reached!'}`
+      : (d != null && d >= 0 ? 'Keep going, one week at a time.' : `Your first dose ${js ? 'is on ' + fmtDate(js) : 'is coming up'}.`);
+    fill($('#hero-ring'), journeyPct != null ? ring('', journeyPct, 100, '%', 'var(--terra)', 'to goal') : null);
 
     clear($('#dash-stats')).append(
       stat('Current weight', cur != null ? `${fmt(cur)} ${wu()}` : '—', ws.length ? `as of ${fmtShort(ws[ws.length - 1].date)}` : 'start weight'),
@@ -547,12 +589,14 @@
     const steps = daySteps(today);
     const checked = S.checkins.some((c) => c.date === today);
     fill($('#dash-today'),
-      progressRow('Protein', f.protein, p.proteinTarget, 'g'),
-      progressRow('Fiber', f.fiber, p.fiberTarget, 'g', true),
+      el('div', { class: 'rings' },
+        ring('Protein', f.protein, p.proteinTarget, 'g', 'var(--sage)'),
+        ring('Fiber', f.fiber, p.fiberTarget, 'g', 'var(--terra)'),
+        ring('Water', S.water[today] || 0, p.waterTarget, 'cups', 'var(--sky)'),
+        ring('Steps', steps || 0, p.stepGoal, 'steps', 'var(--gold)')),
       num(p.calorieTarget, 1) ? progressRow('Calories', f.calories, p.calorieTarget, 'kcal', true) : null,
       num(p.carbTarget, 1) ? progressRow('Carbs', f.carbs, p.carbTarget, 'g', true) : null,
       num(p.fatTarget, 1) ? progressRow('Fat', f.fat, p.fatTarget, 'g', true) : null,
-      progressRow('Steps', steps || 0, p.stepGoal, '', true),
       waterControl(today),
       el('div', { class: 'actions' },
         el('button', { type: 'button', class: 'btn ghost small', 'data-goto': 'food' }, 'Log food'),
@@ -851,10 +895,12 @@
     const f = dayFood(foodDay);
     clear($('#food-totals')).append(
       el('h2', { text: foodDay === todayStr() ? 'Today' : fmtDate(foodDay) }),
-      el('div', { class: 'grid-2' },
-        el('div', null, progressRow('Protein', f.protein, p.proteinTarget, 'g'), progressRow('Fiber', f.fiber, p.fiberTarget, 'g', true)),
-        el('div', null, progressRow('Calories', f.calories, num(p.calorieTarget, 1), 'kcal', true),
-          progressRow('Carbs', f.carbs, num(p.carbTarget, 1), 'g', true), progressRow('Fat', f.fat, num(p.fatTarget, 1), 'g', true))),
+      el('div', { class: 'rings' },
+        ring('Protein', f.protein, p.proteinTarget, 'g', 'var(--sage)'),
+        ring('Fiber', f.fiber, p.fiberTarget, 'g', 'var(--terra)'),
+        ring('Calories', f.calories, num(p.calorieTarget, 1), 'kcal', 'var(--gold)'),
+        ring('Water', S.water[foodDay] || 0, p.waterTarget, 'cups', 'var(--sky)')),
+      progressRow('Carbs', f.carbs, num(p.carbTarget, 1), 'g', true), progressRow('Fat', f.fat, num(p.fatTarget, 1), 'g', true),
       waterControl(foodDay));
 
     const host = clear($('#food-list'));
@@ -1289,7 +1335,11 @@
     document.querySelectorAll('.u-l').forEach((n) => { n.textContent = lu(); });
   }
 
+  function applyTheme(t) {
+    document.documentElement.dataset.theme = ['light', 'dark', 'auto'].includes(t) ? t : 'light';
+  }
   function renderAll() {
+    applyTheme(S.profile.theme);
     renderUnits();
     renderDashboard();
     renderDoses();
@@ -1306,7 +1356,10 @@
   function showTab(name, scroll = true) {
     if (!TABS.includes(name)) name = 'dashboard';
     document.querySelectorAll('.tab').forEach((s) => { s.hidden = s.id !== 'tab-' + name; });
-    document.querySelectorAll('nav.tabs button').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === name ? 'page' : 'false'));
+    document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === name ? 'page' : 'false'));
+    const more = document.querySelector('.bottom-nav [data-more]');
+    if (more) more.setAttribute('aria-current', ['weight', 'workouts', 'fridays', 'guide', 'settings'].includes(name) ? 'page' : 'false');
+    $('#more-sheet').hidden = true;
     try { history.replaceState(null, '', '#' + name); } catch (e) { /* file:// may block */ }
     if (scroll) window.scrollTo(0, 0);
   }
@@ -1450,9 +1503,11 @@
       p.calorieTarget = num(v.calorieTarget, 0, 6000) ?? '';
       p.carbTarget = num(v.carbTarget, 0, 600) ?? '';
       p.fatTarget = num(v.fatTarget, 0, 300) ?? '';
+      p.theme = ['light', 'dark', 'auto'].includes(v.theme) ? v.theme : 'light';
       if (oldUnits !== p.units && (S.weights.length) && !confirm('Changing units won\'t convert weights you already logged. Continue?')) { p.units = oldUnits; fillProfileForm(); return; }
       save(); renderAll(); fillProfileForm(); toast('Profile saved');
     });
+    $('#form-profile').theme.addEventListener('change', (e) => { applyTheme(e.target.value); S.profile.theme = e.target.value; save(); });
     $('#btn-suggest-water').addEventListener('click', () => {
       const f = $('#form-profile');
       const w = currentWeight() ?? num(f.startWeight.value, 20, 1000);
@@ -1511,7 +1566,15 @@
     document.querySelectorAll('select.sev').forEach((sel) => SEV.forEach((l, i) => sel.append(el('option', { value: String(i), text: `${i} · ${l}` }))));
     ['#form-weight', '#form-workout', '#form-checkin', '#form-event'].forEach((id) => { $(id).date.value = todayStr(); });
 
-    document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+    document.querySelectorAll('button[data-tab]').forEach((b) => {
+      b.prepend(icon(b.dataset.tab, b.closest('.tabs') ? 17 : 22));
+      b.addEventListener('click', () => showTab(b.dataset.tab));
+    });
+    const moreBtn = document.querySelector('.bottom-nav [data-more]');
+    moreBtn.prepend(icon('more', 22));
+    moreBtn.addEventListener('click', () => { $('#more-sheet').hidden = !$('#more-sheet').hidden; });
+    $('#more-sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.hidden = true; });
+    $('#logo').append(icon('leaf', 22));
     document.addEventListener('click', (e) => {
       const t = e.target.closest('[data-goto]');
       if (t) showTab(t.dataset.goto);
