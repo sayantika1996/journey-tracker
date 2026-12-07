@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://generativelanguage.googleapis.com https://world.openfoodfacts.org; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://generativelanguage.googleapis.com https://world.openfoodfacts.org https://api.github.com https://gist.githubusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#f7f2ea" media="(prefers-color-scheme: light)">
@@ -12,9 +12,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My Journey">
 <title>My Tirzepatide Journey</title>
-<link rel="stylesheet" href="styles.css?v=14">
-<script src="ingredients.js?v=14" defer></script>
-<script src="app.js?v=14" defer></script>
+<link rel="stylesheet" href="styles.css?v=15">
+<script src="ingredients.js?v=15" defer></script>
+<script src="app.js?v=15" defer></script>
 </head>
 <body>
 <header class="app-header">
@@ -26,7 +26,10 @@
         <p class="sub">Tirzepatide · Fridays program</p>
       </div>
     </div>
-    <span class="private-pill" title="Your logs are saved only in this browser">Private · on this device</span>
+    <div class="head-actions">
+      <span class="private-pill" title="Your logs are saved in this browser">Private</span>
+      <button type="button" class="btn ghost small sync-btn" aria-label="Sync between devices">Sync</button>
+    </div>
   </div>
   <nav class="tabs wrap" aria-label="Sections">
     <button type="button" data-tab="dashboard">Home</button>
@@ -613,6 +616,27 @@
     <h2>My titration plan</h2>
     <p class="note">Copy each level from your prescription: the tirzepatide dose in mg, the units to draw, and how many weeks to stay at that level. The Doses tab uses this to fill in your units and run the step-up check.</p>
     <div id="plan-editor"></div>
+  </div>
+
+  <div class="card" id="sync-card">
+    <h2>Sync between devices</h2>
+    <p>Keeps your phone and laptop in step with one tap on <b>Sync</b> (top right). Your data is <b>encrypted on this device</b> with your passphrase, then saved as a hidden file (a secret Gist) in <b>your personal GitHub account</b>. GitHub only ever sees scrambled data. Progress photos and your Gemini key stay on each device.</p>
+    <ol class="tight">
+      <li>Signed in to your <b>personal</b> GitHub (not Adobe), <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Journey%20tracker%20sync" target="_blank" rel="noopener noreferrer">create a token</a>. The link pre-selects only the <b>gist</b> permission. Pick an expiration (e.g. 1 year), click <b>Generate token</b>, and copy it.</li>
+      <li>Choose a <b>sync passphrase</b> and use the exact same one on every device. If you forget it, the synced copy can't be opened, though each device still keeps its own data.</li>
+      <li>Paste both below on each device and tap <b>Save &amp; sync</b>.</li>
+    </ol>
+    <form id="form-sync" class="form-grid" autocomplete="off">
+      <label>GitHub token<input type="password" name="token" autocomplete="off" spellcheck="false"></label>
+      <label>Sync passphrase<input type="password" name="pass" autocomplete="new-password" spellcheck="false"></label>
+      <div class="actions span-2">
+        <button type="submit" class="btn">Save &amp; sync</button>
+        <button type="button" class="btn ghost sync-btn">Sync now</button>
+        <button type="button" class="btn danger" id="btn-sync-forget">Turn off on this device</button>
+        <span id="sync-status" class="hint"></span>
+      </div>
+    </form>
+    <p class="note">How merging works: entries from both devices are combined, so nothing logged on either one is lost. Deletions carry over. For settings, targets and your plan, the most recent change wins.</p>
   </div>
 
   <div class="card">

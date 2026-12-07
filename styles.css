@@ -114,6 +114,7 @@ svg.icon { flex: 0 0 auto; }
   .tabs { display: none; }
   .head-row { padding-bottom: 10px; }
   .private-pill { display: none; }
+  .head-actions .sync-btn { padding: 8px 12px; }
   .bottom-nav {
     display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
     background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
@@ -365,3 +366,9 @@ label.check input[type="number"] { width: 90px; }
 .lb-cap { color: #f2ede4; }
 .lb-cap .hint { color: #c9c1b2; }
 .lb-actions { justify-content: center; }
+
+/* ---------- sync ---------- */
+.head-actions { display: flex; align-items: center; gap: 8px; }
+.sync-btn { display: inline-flex; align-items: center; gap: 6px; }
+.sync-btn.spinning svg { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

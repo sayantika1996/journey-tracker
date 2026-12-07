@@ -168,6 +168,7 @@
     guide: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z',
     settings: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
     more: 'M5 12h.01M12 12h.01M19 12h.01',
+    sync: 'M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5',
     leaf: 'M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10zM2 21c0-3 1.9-5.4 5.1-6'
   };
   function icon(name, size = 20) {
@@ -214,7 +215,7 @@
         name: '', units: 'lb', startDate: todayStr(), startWeight: '', goalWeight: '', height: '',
         injectionDay: '', proteinTarget: 100, fiberTarget: 30, waterTarget: 8, stepGoal: 7000, calorieTarget: '', carbTarget: '', fatTarget: '', theme: 'light'
       },
-      meta: { lastBackup: '' },
+      meta: { lastBackup: '', su: 0, deleted: {} },
       plan: { vialMl: 1, levels: [] },
       vials: [],
       dishes: [],
@@ -249,7 +250,13 @@
     if (obj.profile && typeof obj.profile === 'object') Object.assign(d.profile, pick(obj.profile, Object.keys(d.profile)));
     if (d.profile.units !== 'kg') d.profile.units = 'lb';
     if (!['light', 'dark', 'auto'].includes(d.profile.theme)) d.profile.theme = 'light';
-    if (obj.meta && typeof obj.meta === 'object') Object.assign(d.meta, pick(obj.meta, Object.keys(d.meta)));
+    if (obj.meta && typeof obj.meta === 'object') {
+      Object.assign(d.meta, pick(obj.meta, ['lastBackup', 'su']));
+      d.meta.su = num(d.meta.su, 0) || 0;
+      if (obj.meta.deleted && typeof obj.meta.deleted === 'object') {
+        for (const [k, v] of Object.entries(obj.meta.deleted).slice(0, 20000)) if (typeof k === 'string' && k.length <= 80 && Number.isFinite(v)) d.meta.deleted[k] = v;
+      }
+    }
     for (const k of ['injections', 'weights', 'foods', 'workouts', 'checkins', 'vials']) d[k] = cleanList(obj[k]);
     if (obj.plan && typeof obj.plan === 'object') {
       d.plan.vialMl = num(obj.plan.vialMl, 0.1, 10) ?? 1;
@@ -265,7 +272,7 @@
     }
     if (Array.isArray(obj.dishes)) {
       d.dishes = obj.dishes.filter((x) => x && typeof x === 'object' && typeof x.name === 'string').slice(0, 300).map((x) => ({
-        id: typeof x.id === 'string' ? x.id : uid(), name: str(x.name, 80), text: str(x.text, 3000), servings: num(x.servings, 0.5, 50) || 1,
+        id: typeof x.id === 'string' ? x.id : uid(), u: num(x.u, 0) || 0, name: str(x.name, 80), text: str(x.text, 3000), servings: num(x.servings, 0.5, 50) || 1,
         rows: Array.isArray(x.rows) ? x.rows.filter((r) => r && typeof r === 'object').slice(0, 60).map((r) => ({ line: str(r.line, 200), ing: str(r.ing, 80), grams: num(r.grams, 0, 5000) })) : [],
         per: Object.fromEntries(['calories', 'protein', 'carbs', 'fat', 'fiber'].map((k) => [k, num(x.per && x.per[k], 0, 10000) ?? 0]))
       }));
@@ -277,7 +284,7 @@
       if (Array.isArray(f.questions)) {
         d.fridays.questions = f.questions
           .filter((q) => q && typeof q.text === 'string')
-          .map((q) => ({ id: typeof q.id === 'string' ? q.id : uid(), text: str(q.text, 300), done: !!q.done }));
+          .map((q) => ({ id: typeof q.id === 'string' ? q.id : uid(), text: str(q.text, 300), done: !!q.done, u: num(q.u, 0) || 0 }));
       }
     }
     return d;
@@ -444,9 +451,12 @@
   function delBtn(onDelete) {
     return el('button', { type: 'button', class: 'btn icon', title: 'Delete', 'aria-label': 'Delete', onclick: onDelete }, '✕');
   }
+  function tomb(id) { if (id) S.meta.deleted[id] = Date.now(); }
+  function touchSettings() { S.meta.su = Date.now(); }
   function removeFrom(listName, id, what) {
     if (!confirm(`Delete this ${what}?`)) return;
     S[listName] = S[listName].filter((x) => x.id !== id);
+    tomb(id);
     save(); renderAll();
   }
   function table(headers, rows) {
@@ -823,7 +833,7 @@
       else if (k === 'weeks') l.weeks = num(e.target.value, 1, 52) ?? 4;
       else l[k] = num(e.target.value, 0, k === 'units' ? 100 : 50);
       if (k === 'units' && mlCells[i]) mlCells[i].textContent = l.units != null ? `${fmt(l.units / 100, 2)} mL` : '—';
-      save(); renderAll();
+      touchSettings(); save(); renderAll();
     };
     const inp = (i, k, val, attrs) => {
       const n = el('input', Object.assign({ 'aria-label': k }, attrs));
@@ -838,7 +848,7 @@
       td(inp(i, 'units', l.units, { type: 'number', step: '1', min: 0, max: 100 })),
       (mlCells[i] = td(l.units != null ? `${fmt(l.units / 100, 2)} mL` : '—', 'num')),
       td(inp(i, 'weeks', l.weeks, { type: 'number', step: '1', min: 1, max: 52 })),
-      td(delBtn(() => { if (!confirm('Remove this level?')) return; S.plan.levels.splice(i, 1); save(); renderPlanEditor(); renderAll(); }))
+      td(delBtn(() => { if (!confirm('Remove this level?')) return; S.plan.levels.splice(i, 1); touchSettings(); save(); renderPlanEditor(); renderAll(); }))
     ]);
     if (rows.length) {
       const t = table(['Level', 'Tirzepatide mg', 'Units', { label: 'mL', num: true }, 'Weeks', ''], rows);
@@ -847,10 +857,11 @@
     } else host.append(el('p', { class: 'empty', text: 'No plan yet. Add a level for each step on your prescription.' }));
     const vial = el('input', { type: 'number', step: '0.1', min: '0.1', max: '10', 'aria-label': 'Vial size in mL' });
     vial.value = S.plan.vialMl;
-    vial.addEventListener('change', () => { S.plan.vialMl = num(vial.value, 0.1, 10) ?? 1; save(); renderAll(); });
+    vial.addEventListener('change', () => { S.plan.vialMl = num(vial.value, 0.1, 10) ?? 1; touchSettings(); save(); renderAll(); });
     host.append(el('div', { class: 'actions' },
       el('button', { type: 'button', class: 'btn ghost small', onclick: () => {
         S.plan.levels.push({ name: `Level ${S.plan.levels.length + 1}`, mg: null, units: null, weeks: 4 });
+        touchSettings();
         save(); renderPlanEditor(); renderAll();
       } }, '+ Add level'),
       el('label', { class: 'check' }, 'Vial size (mL)', vial)));
@@ -1144,7 +1155,7 @@
     const name = str(f.name.value, 80);
     if (!name) return bad('Give the dish a name first.');
     const dish = {
-      id: editingDishId || uid(), name, text: str(f.text.value, 3000), servings,
+      id: editingDishId || uid(), u: Date.now(), name, text: str(f.text.value, 3000), servings,
       rows: recipeRows.map((r) => ({ line: str(r.line, 200), ing: r.ing ? r.ing.name : '', grams: r.grams ?? null })),
       per
     };
@@ -1180,7 +1191,7 @@
             save(); renderAll(); toast(`Logged ${d.name}`);
           } }, '+'),
           el('button', { type: 'button', class: 'btn icon', title: 'Edit', 'aria-label': `Edit ${d.name}`, onclick: () => loadDish(d) }, '✎'),
-          delBtn(() => { if (!confirm(`Delete "${d.name}"?`)) return; S.dishes = S.dishes.filter((x) => x.id !== d.id); if (editingDishId === d.id) editingDishId = null; save(); renderAll(); })))))));
+          delBtn(() => { if (!confirm(`Delete "${d.name}"?`)) return; S.dishes = S.dishes.filter((x) => x.id !== d.id); tomb(d.id); if (editingDishId === d.id) editingDishId = null; save(); renderAll(); })))))));
   }
   function bindRecipe() {
     fill($('#ing-list'), ING.map((i) => el('option', { value: i.name })));
@@ -1657,6 +1668,198 @@
     loadPhotos();
   }
 
+  // ---------- encrypted sync via a secret GitHub Gist ----------
+  const SYNC_KEY = 'tirzTracker.sync';
+  const SYNC_DESC = 'journey-tracker-sync (encrypted)';
+  const SYNC_FILE = 'journey.enc.json';
+  const GH_API = 'https://api.github.com';
+  const PBKDF2_ITER = 600000;
+  const syncCfg = () => { try { const c = JSON.parse(lsGet(SYNC_KEY) || '{}'); return c && typeof c === 'object' ? c : {}; } catch (e) { return {}; } };
+  const setSyncCfg = (c) => lsSet(SYNC_KEY, c ? JSON.stringify(c) : '');
+  const te = new TextEncoder(), tdc = new TextDecoder();
+  function toB64(buf) {
+    const b = new Uint8Array(buf);
+    let out = '';
+    for (let i = 0; i < b.length; i += 0x8000) out += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+    return btoa(out);
+  }
+  const fromB64 = (x) => Uint8Array.from(atob(String(x)), (ch) => ch.charCodeAt(0));
+
+  async function deriveKey(pass, salt, iter) {
+    const base = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function encryptState(obj, pass) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveKey(pass, salt, PBKDF2_ITER);
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, te.encode(JSON.stringify(obj)));
+    return JSON.stringify({ v: 1, app: 'journey-tracker', kdf: 'PBKDF2-SHA256', iter: PBKDF2_ITER, cipher: 'AES-256-GCM', salt: toB64(salt), iv: toB64(iv), ct: toB64(ct), updated: new Date().toISOString() });
+  }
+  async function decryptState(text, pass) {
+    let f;
+    try { f = JSON.parse(text); } catch (e) { throw new Error('The synced file is damaged.'); }
+    if (!f || f.v !== 1 || !f.salt || !f.iv || !f.ct) throw new Error('The synced file isn\'t in a format this app understands.');
+    const iter = Math.min(Math.max(Number(f.iter) | 0, 100000), 5000000);
+    const key = await deriveKey(pass, fromB64(f.salt), iter);
+    let pt;
+    try { pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(f.iv) }, key, fromB64(f.ct)); } catch (e) {
+      throw new Error('Wrong sync passphrase: it must be exactly the same on every device.');
+    }
+    return JSON.parse(tdc.decode(pt));
+  }
+
+  async function gh(path, token, opts = {}) {
+    let res;
+    try {
+      res = await fetch(GH_API + path, {
+        method: opts.method || 'GET',
+        body: opts.body,
+        headers: Object.assign({ Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28' },
+          opts.body ? { 'Content-Type': 'application/json' } : {}),
+        credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store'
+      });
+    } catch (e) { throw new Error('Couldn\'t reach GitHub. Check your internet connection.'); }
+    if (res.status === 401) throw new Error('GitHub rejected the token (expired or mistyped). Update it in Settings → Sync.');
+    if (res.status === 403) throw new Error('GitHub refused (403). Make sure the token has the "gist" permission, or wait a bit if you synced many times quickly.');
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`GitHub error ${res.status}.`);
+    return res.json();
+  }
+  async function findGist(token) {
+    for (let page = 1; page <= 5; page++) {
+      const list = await gh(`/gists?per_page=100&page=${page}`, token);
+      if (!Array.isArray(list) || !list.length) return null;
+      const g = list.find((x) => x && x.description === SYNC_DESC && x.files && x.files[SYNC_FILE]);
+      if (g) return g.id;
+      if (list.length < 100) return null;
+    }
+    return null;
+  }
+  async function readGistFile(token, id) {
+    const g = await gh(`/gists/${encodeURIComponent(id)}`, token);
+    if (!g || !g.files || !g.files[SYNC_FILE]) return null;
+    const f = g.files[SYNC_FILE];
+    if (!f.truncated && typeof f.content === 'string') return f.content;
+    if (!/^https:\/\/gist\.githubusercontent\.com\//.test(String(f.raw_url))) throw new Error('Unexpected file location from GitHub.');
+    const r = await fetch(f.raw_url, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
+    if (!r.ok) throw new Error(`Couldn't download the synced file (${r.status}).`);
+    return r.text();
+  }
+
+  function mergeStates(localState, remoteState) {
+    const a = normalize(JSON.parse(JSON.stringify(localState)));
+    const b = normalize(remoteState);
+    const del = Object.assign({}, b.meta.deleted);
+    for (const [k, v] of Object.entries(a.meta.deleted)) del[k] = Math.max(v, del[k] || 0);
+    const mergeList = (x, y) => {
+      const m = new Map();
+      for (const it of [...y, ...x]) {
+        const prev = m.get(it.id);
+        if (!prev || (num(it.u) || 0) >= (num(prev.u) || 0)) m.set(it.id, it);
+      }
+      return [...m.values()].filter((it) => !del[it.id]);
+    };
+    const out = a;
+    for (const k of ['injections', 'weights', 'foods', 'workouts', 'checkins', 'vials', 'dishes']) out[k] = mergeList(a[k], b[k]);
+    out.fridays.events = mergeList(a.fridays.events, b.fridays.events);
+    out.fridays.questions = mergeList(a.fridays.questions, b.fridays.questions);
+    // one weigh-in / one check-in per date: keep the newest, tombstone the rest
+    for (const k of ['weights', 'checkins']) {
+      const best = new Map();
+      for (const it of out[k]) { const p = best.get(it.date); if (!p || (num(it.u) || 0) > (num(p.u) || 0)) best.set(it.date, it); }
+      for (const it of out[k]) if (best.get(it.date) !== it) del[it.id] = Date.now();
+      out[k] = out[k].filter((it) => best.get(it.date) === it);
+    }
+    for (const [d, v] of Object.entries(b.water)) out.water[d] = Math.max(out.water[d] || 0, v);
+    if ((b.meta.su || 0) > (a.meta.su || 0)) { out.profile = b.profile; out.plan = b.plan; out.fridays.rx = b.fridays.rx; }
+    out.meta.su = Math.max(a.meta.su || 0, b.meta.su || 0);
+    out.meta.lastBackup = [a.meta.lastBackup, b.meta.lastBackup].filter(isDate).sort().pop() || '';
+    out.meta.deleted = del;
+    return out;
+  }
+
+  let syncing = false;
+  async function syncNow() {
+    if (syncing) return;
+    const cfg = syncCfg();
+    if (!cfg.token || !cfg.pass) { showTab('settings'); $('#sync-card').scrollIntoView({ behavior: 'smooth', block: 'start' }); toast('Set up sync first'); return; }
+    syncing = true;
+    document.querySelectorAll('.sync-btn').forEach((b) => b.classList.add('spinning'));
+    $('#sync-status').textContent = 'Syncing…';
+    try {
+      let id = cfg.gistId || await findGist(cfg.token);
+      let remote = null;
+      if (id) {
+        const text = await readGistFile(cfg.token, id);
+        if (text == null) id = null;
+        else remote = await decryptState(text, cfg.pass);
+      }
+      const merged = remote ? mergeStates(S, remote) : normalize(JSON.parse(JSON.stringify(S)));
+      const payload = await encryptState(merged, cfg.pass);
+      const body = JSON.stringify({ description: SYNC_DESC, files: { [SYNC_FILE]: { content: payload } } });
+      if (id) await gh(`/gists/${encodeURIComponent(id)}`, cfg.token, { method: 'PATCH', body });
+      else {
+        const g = await gh('/gists', cfg.token, { method: 'POST', body: JSON.stringify({ description: SYNC_DESC, public: false, files: { [SYNC_FILE]: { content: payload } } }) });
+        if (!g || !g.id) throw new Error('GitHub didn\'t create the sync file.');
+        id = g.id;
+      }
+      S = merged;
+      save();
+      setSyncCfg(Object.assign(syncCfg(), { gistId: id, last: new Date().toISOString() }));
+      fillProfileForm(); fillRxForm(); renderPlanEditor(); resetInjectionForm(); renderAll();
+      toast('Synced ✓');
+    } catch (e) {
+      $('#sync-status').textContent = e.message || 'Sync failed.';
+      toast('Sync failed');
+      syncing = false;
+      document.querySelectorAll('.sync-btn').forEach((b) => b.classList.remove('spinning'));
+      return;
+    }
+    syncing = false;
+    document.querySelectorAll('.sync-btn').forEach((b) => b.classList.remove('spinning'));
+    renderSyncSettings();
+  }
+
+  function renderSyncSettings() {
+    const c = syncCfg();
+    const st = $('#sync-status');
+    if (!syncing) {
+      st.textContent = c.token && c.pass
+        ? (c.last ? `Set up ✓ · last synced ${new Date(c.last).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Set up ✓ · not synced yet')
+        : 'Not set up on this device';
+    }
+    const f = $('#form-sync');
+    f.token.placeholder = c.token ? '•••••••• (saved; paste a new one to replace)' : 'ghp_… or github_pat_…';
+    f.pass.placeholder = c.pass ? '•••••••• (saved)' : 'At least 10 characters';
+    document.querySelectorAll('.sync-btn').forEach((b) => { b.title = c.last ? `Last synced ${new Date(c.last).toLocaleString()}` : 'Sync between devices'; });
+  }
+
+  function bindSync() {
+    document.querySelectorAll('.sync-btn').forEach((b) => { b.prepend(icon('sync', 18)); b.addEventListener('click', syncNow); });
+    $('#form-sync').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const t = String(e.target.token.value).trim();
+      const pw = String(e.target.pass.value);
+      const c = syncCfg();
+      if (t && !/^(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})$/.test(t)) return bad('That doesn\'t look like a GitHub token. It should start with ghp_ or github_pat_.');
+      if (pw && pw.length < 10) return bad('Use a passphrase of at least 10 characters.');
+      if (!(t || c.token) || !(pw || c.pass)) return bad('Enter both the GitHub token and a sync passphrase.');
+      const next = Object.assign({}, c);
+      if (t) { next.token = t; delete next.gistId; }
+      if (pw) { next.pass = pw; }
+      setSyncCfg(next);
+      e.target.token.value = ''; e.target.pass.value = '';
+      renderSyncSettings();
+      syncNow();
+    });
+    $('#btn-sync-forget').addEventListener('click', () => {
+      if (!confirm('Turn off sync on this device? Your data here stays; the synced copy on GitHub isn\'t deleted.')) return;
+      setSyncCfg(null); renderSyncSettings(); toast('Sync turned off on this device');
+    });
+    renderSyncSettings();
+  }
+
   // ---------- render: workouts ----------
   function renderWorkouts() {
     const today = todayStr();
@@ -1715,7 +1918,7 @@
     const rows = byDate(S.fridays.events).reverse().map((e) => [td(fmtDate(e.date), 'nowrap'), e.type || '', e.notes || '',
       td(delBtn(() => {
         if (!confirm('Delete this event?')) return;
-        S.fridays.events = S.fridays.events.filter((x) => x.id !== e.id); save(); renderAll();
+        S.fridays.events = S.fridays.events.filter((x) => x.id !== e.id); tomb(e.id); save(); renderAll();
       }))]);
     clear($('#event-list')).append(table(['Date', 'Event', 'Notes', ''], rows));
 
@@ -1724,9 +1927,9 @@
     S.fridays.questions.forEach((q) => {
       const cb = el('input', { type: 'checkbox', 'aria-label': 'Answered' });
       cb.checked = !!q.done;
-      cb.addEventListener('change', () => { q.done = cb.checked; save(); renderFridays(); });
+      cb.addEventListener('change', () => { q.done = cb.checked; q.u = Date.now(); save(); renderFridays(); });
       ql.append(el('li', { class: q.done ? 'done' : '' }, cb, el('span', { text: q.text }),
-        delBtn(() => { S.fridays.questions = S.fridays.questions.filter((x) => x.id !== q.id); save(); renderFridays(); })));
+        delBtn(() => { S.fridays.questions = S.fridays.questions.filter((x) => x.id !== q.id); tomb(q.id); save(); renderFridays(); })));
     });
   }
   function buildSummary() {
@@ -1855,10 +2058,11 @@
       const weight = num(v.weight, 20, 1000);
       if (!isDate(v.date)) return bad('Please pick a date.');
       if (weight == null) return bad('Please enter a valid weight.');
-      const entry = { id: uid(), date: v.date, weight, notes: str(v.notes, 300) };
+      const entry = { id: uid(), u: Date.now(), date: v.date, weight, notes: str(v.notes, 300) };
       MEAS.forEach(([k]) => { const n = num(v[k], 0, 1000); if (n != null) entry[k] = n; });
       const existing = S.weights.find((w) => w.date === v.date);
       if (existing && !confirm('You already have a weigh-in on this date. Replace it?')) return;
+      S.weights.filter((w) => w.date === v.date).forEach((w) => tomb(w.id));
       S.weights = S.weights.filter((w) => w.date !== v.date);
       S.weights.push(entry);
       if (num(S.profile.startWeight) == null) S.profile.startWeight = weight;
@@ -1901,9 +2105,10 @@
       e.preventDefault();
       const v = formObj(e.target);
       if (!isDate(v.date)) return bad('Please pick a date.');
-      const c = { id: uid(), date: v.date, appetite: num(v.appetite, 1, 5), cravings: num(v.cravings, 0, 3), mood: num(v.mood, 1, 5),
+      const c = { id: uid(), u: Date.now(), date: v.date, appetite: num(v.appetite, 1, 5), cravings: num(v.cravings, 0, 3), mood: num(v.mood, 1, 5),
         sleep: num(v.sleep, 0, 24), bm: str(v.bm, 3), notes: str(v.notes, 1000) };
       SYMPTOMS.forEach(([k]) => { c[k] = num(v[k], 0, 3) ?? 0; });
+      S.checkins.filter((x) => x.date === v.date).forEach((x) => tomb(x.id));
       S.checkins = S.checkins.filter((x) => x.date !== v.date);
       S.checkins.push(c);
       save(); renderAll();
@@ -1919,7 +2124,7 @@
         if (k === 'nextRefill' || k === 'renewalDate') S.fridays.rx[k] = isDate(v[k]) ? v[k] : '';
         else S.fridays.rx[k] = str(v[k], k === 'instructions' ? 1000 : 200);
       }
-      save(); renderAll(); toast('Saved');
+      touchSettings(); save(); renderAll(); toast('Saved');
     });
     $('#form-event').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -1965,9 +2170,9 @@
       p.fatTarget = num(v.fatTarget, 0, 300) ?? '';
       p.theme = ['light', 'dark', 'auto'].includes(v.theme) ? v.theme : 'light';
       if (oldUnits !== p.units && (S.weights.length) && !confirm('Changing units won\'t convert weights you already logged. Continue?')) { p.units = oldUnits; fillProfileForm(); return; }
-      save(); renderAll(); fillProfileForm(); toast('Profile saved');
+      touchSettings(); save(); renderAll(); fillProfileForm(); toast('Profile saved');
     });
-    $('#form-profile').theme.addEventListener('change', (e) => { applyTheme(e.target.value); S.profile.theme = e.target.value; save(); });
+    $('#form-profile').theme.addEventListener('change', (e) => { applyTheme(e.target.value); S.profile.theme = e.target.value; touchSettings(); save(); });
     $('#btn-suggest-water').addEventListener('click', () => {
       const f = $('#form-profile');
       const w = currentWeight() ?? num(f.startWeight.value, 20, 1000);
@@ -2059,6 +2264,7 @@
     bindRecipe();
     bindScan();
     bindPhotos();
+    bindSync();
     fillProfileForm();
     fillRxForm();
     renderPlanEditor();
