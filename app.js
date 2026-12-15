@@ -868,7 +868,8 @@
   }
 
   // ---------- render: weight ----------
-  const MEAS = [['waist', 'Waist'], ['hips', 'Hips'], ['chest', 'Chest'], ['arm', 'Upper arm'], ['thigh', 'Thigh'], ['bodyFat', 'Body fat %']];
+  const MEAS = [['neck', 'Neck'], ['chest', 'Chest'], ['underbust', 'Underbust'], ['waist', 'Waist'], ['hips', 'Hips'], ['arm', 'Left arm'], ['armR', 'Right arm'],
+    ['thigh', 'Left thigh'], ['thighR', 'Right thigh'], ['wrist', 'Wrist'], ['bodyFat', 'Body fat %']];
   function renderWeight() {
     renderPhotos();
     weightChart($('#weight-chart'));
@@ -884,8 +885,15 @@
       rows.push([label, td(`${fmt(first)}${unit}`, 'num'), td(`${fmt(last)}${unit}`, 'num'),
         td(vals.length > 1 ? `${ch > 0 ? '+' : ''}${fmt(ch)}${unit}` : '—', 'num ' + (ch < 0 ? 'delta-down' : ch > 0 ? 'delta-up' : ''))]);
     });
-    if (rows.length) ms.append(el('div', { class: 'table-wrap' }, table(['Measure', { label: 'First', num: true }, { label: 'Latest', num: true }, { label: 'Change', num: true }], rows)));
-    else ms.append(el('p', { class: 'empty', text: 'Add measurements with a weigh-in to track inches lost. Often they move even when the scale doesn\'t.' }));
+    if (rows.length) {
+      ms.append(el('div', { class: 'table-wrap' }, table(['Measure', { label: 'First', num: true }, { label: 'Latest', num: true }, { label: 'Change', num: true }], rows)));
+      const latest = (k) => { const v = asc.filter((w) => num(w[k]) != null); return v.length ? num(v[v.length - 1][k]) : null; };
+      const wa = latest('waist'), hp = latest('hips'), ht = num(S.profile.height, 1);
+      const kv = [];
+      if (wa && hp) { const r = wa / hp; kv.push(el('dt', { text: 'Waist ÷ hips' }), el('dd', { text: `${fmt(r, 2)} (${r <= 0.8 ? 'healthy range for women, ≤ 0.80' : r <= 0.85 ? 'slightly above 0.80' : 'above 0.85, higher risk'})` })); }
+      if (wa && ht) { const r = wa / ht; kv.push(el('dt', { text: 'Waist ÷ height' }), el('dd', { text: `${fmt(r, 2)} (${r < 0.5 ? 'healthy, under 0.5' : 'aim for under 0.5'})` })); }
+      if (kv.length) ms.append(el('dl', { class: 'kv' }, kv));
+    } else ms.append(el('p', { class: 'empty', text: 'Add measurements with a weigh-in to track inches lost. Often they move even when the scale doesn\'t.' }));
 
     const ws = weightsSorted();
     const list = ws.map((w, i) => {

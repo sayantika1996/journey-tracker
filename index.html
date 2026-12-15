@@ -12,9 +12,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My Journey">
 <title>My Tirzepatide Journey</title>
-<link rel="stylesheet" href="styles.css?v=15">
-<script src="ingredients.js?v=15" defer></script>
-<script src="app.js?v=15" defer></script>
+<link rel="stylesheet" href="styles.css?v=16">
+<script src="ingredients.js?v=16" defer></script>
+<script src="app.js?v=16" defer></script>
 </head>
 <body>
 <header class="app-header">
@@ -134,11 +134,16 @@
     <form id="form-weight" class="form-grid" autocomplete="off">
       <label>Date<input type="date" name="date" required></label>
       <label>Weight (<span class="u-w"></span>)<input type="number" name="weight" step="0.1" min="40" max="1000" required></label>
+      <label>Neck (<span class="u-l"></span>)<input type="number" name="neck" step="0.1" min="0" max="100"></label>
+      <label>Chest / bust (<span class="u-l"></span>)<input type="number" name="chest" step="0.1" min="0" max="400"></label>
+      <label>Underbust (<span class="u-l"></span>)<input type="number" name="underbust" step="0.1" min="0" max="400"></label>
       <label>Waist (<span class="u-l"></span>)<input type="number" name="waist" step="0.1" min="0" max="400"></label>
       <label>Hips (<span class="u-l"></span>)<input type="number" name="hips" step="0.1" min="0" max="400"></label>
-      <label>Chest / bust (<span class="u-l"></span>)<input type="number" name="chest" step="0.1" min="0" max="400"></label>
-      <label>Upper arm (<span class="u-l"></span>)<input type="number" name="arm" step="0.1" min="0" max="200"></label>
-      <label>Thigh (<span class="u-l"></span>)<input type="number" name="thigh" step="0.1" min="0" max="300"></label>
+      <label>Left arm (<span class="u-l"></span>)<input type="number" name="arm" step="0.1" min="0" max="200"></label>
+      <label>Right arm (<span class="u-l"></span>)<input type="number" name="armR" step="0.1" min="0" max="200"></label>
+      <label>Left thigh (<span class="u-l"></span>)<input type="number" name="thigh" step="0.1" min="0" max="300"></label>
+      <label>Right thigh (<span class="u-l"></span>)<input type="number" name="thighR" step="0.1" min="0" max="300"></label>
+      <label>Wrist (<span class="u-l"></span>)<input type="number" name="wrist" step="0.1" min="0" max="100"></label>
       <label>Body fat %<input type="number" name="bodyFat" step="0.1" min="1" max="80"></label>
       <label class="span-2">Notes<input type="text" name="notes" maxlength="300" placeholder="e.g. Clothes fitting looser"></label>
       <div class="actions span-2"><button type="submit" class="btn">Save</button></div>
