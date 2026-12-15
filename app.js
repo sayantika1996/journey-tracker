@@ -160,6 +160,7 @@
   const ICONS = {
     dashboard: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
     doses: 'M18 2l4 4M17 7l3-3M19 9 8.7 19.3a1 1 0 0 1-1.4 0l-2.6-2.6a1 1 0 0 1 0-1.4L15 5m-6 6 4 4M5 19l-3 3M14 4l6 6',
+    progress: 'M3 17l6-6 4 4 8-8M15 7h6v6',
     weight: 'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 10a4 4 0 0 1 8 0m-4 0 1.6-2.2',
     food: 'M3 11h18a9 9 0 0 1-18 0zM8 7c0-1.5 1.5-1.5 1.5-3M12.5 7c0-1.5 1.5-1.5 1.5-3',
     workouts: 'M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11',
@@ -213,7 +214,7 @@
       version: 1,
       profile: {
         name: '', units: 'lb', startDate: todayStr(), startWeight: '', goalWeight: '', height: '',
-        injectionDay: '', proteinTarget: 100, fiberTarget: 30, waterTarget: 8, stepGoal: 7000, calorieTarget: '', carbTarget: '', fatTarget: '', theme: 'light'
+        injectionDay: '', proteinTarget: 100, fiberTarget: 30, waterTarget: 8, stepGoal: 7000, calorieTarget: '', carbTarget: '', fatTarget: '', theme: 'light', sex: 'female'
       },
       meta: { lastBackup: '', su: 0, deleted: {} },
       plan: { vialMl: 1, levels: [] },
@@ -250,6 +251,7 @@
     if (obj.profile && typeof obj.profile === 'object') Object.assign(d.profile, pick(obj.profile, Object.keys(d.profile)));
     if (d.profile.units !== 'kg') d.profile.units = 'lb';
     if (!['light', 'dark', 'auto'].includes(d.profile.theme)) d.profile.theme = 'light';
+    if (d.profile.sex !== 'male') d.profile.sex = 'female';
     if (obj.meta && typeof obj.meta === 'object') {
       Object.assign(d.meta, pick(obj.meta, ['lastBackup', 'su']));
       d.meta.su = num(d.meta.su, 0) || 0;
@@ -1868,6 +1870,159 @@
     renderSyncSettings();
   }
 
+  // ---------- progress page ----------
+  function navyBodyFat(e) {
+    const metric = S.profile.units === 'kg';
+    const toIn = (v) => (v == null ? null : metric ? v / 2.54 : v);
+    const n = toIn(num(e.neck, 1)), w = toIn(num(e.waist, 1)), h = toIn(num(e.hips, 1)), H = toIn(num(S.profile.height, 1));
+    if (!n || !w || !H) return null;
+    let bf;
+    if (S.profile.sex === 'male') { if (w - n <= 0) return null; bf = 86.010 * Math.log10(w - n) - 70.041 * Math.log10(H) + 36.76; }
+    else { if (!h || w + h - n <= 0) return null; bf = 163.205 * Math.log10(w + h - n) - 97.684 * Math.log10(H) - 78.387; }
+    return bf >= 3 && bf <= 65 ? Math.round(bf * 10) / 10 : null;
+  }
+  function bodyFatOf(e) {
+    if (!e) return null;
+    const m = num(e.bodyFat, 1, 80);
+    if (m != null) return { v: m, est: false };
+    const x = navyBodyFat(e);
+    return x != null ? { v: x, est: true } : null;
+  }
+  function trendRate() {
+    const ws = weightsSorted();
+    if (ws.length < 2) return null;
+    const last = ws[ws.length - 1].date;
+    let pts = ws.filter((w) => diffDays(w.date, last) <= 28);
+    if (pts.length < 2 || diffDays(pts[0].date, last) < 7) pts = ws;
+    const span = diffDays(pts[0].date, last);
+    if (span < 4) return null;
+    const xs = pts.map((w) => diffDays(pts[0].date, w.date)), ys = pts.map((w) => num(w.weight));
+    const mx = avg(xs), my = avg(ys);
+    let sxy = 0, sxx = 0;
+    xs.forEach((x, i) => { sxy += (x - mx) * (ys[i] - my); sxx += (x - mx) ** 2; });
+    if (!sxx) return null;
+    return { perWeek: -(sxy / sxx) * 7, from: pts[0].date, to: last, days: span };
+  }
+  const monthYear = (s) => parse(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+  function renderProgress() {
+    const host = $('#progress-root');
+    if (!host) return;
+    const p = S.profile, u = wu(), today = todayStr();
+    const ws = weightsSorted();
+    const start = startWeight(), cur = currentWeight(), goal = num(p.goalWeight);
+    const js = journeyStart();
+    const lastW = ws[ws.length - 1];
+    if (start == null || cur == null) {
+      fill(host, el('div', { class: 'card' }, el('p', { class: 'empty', text: 'Add your start weight, goal and height in Settings, and log a weigh-in, to see your progress here.' })));
+      return;
+    }
+    const lost = start - cur, pct = (lost / start) * 100;
+    const toGoal = goal != null ? Math.max(0, cur - goal) : null;
+    const journeyPct = goal != null && start > goal ? Math.min(100, Math.max(0, (lost / (start - goal)) * 100)) : null;
+    const weeks = js ? Math.max(0, diffDays(js, lastW ? lastW.date : today)) / 7 : null;
+
+    // summary stats
+    const stats = el('div', { class: 'stats' },
+      stat('Start', `${fmt(start)} ${u}`, js ? monthYear(js) : ''),
+      stat('Now', `${fmt(cur)} ${u}`, lastW ? monthYear(lastW.date) : ''),
+      stat('Lost', `${fmt(lost)} ${u}`, `${fmt(pct)}%${weeks ? ` in ${fmt(weeks, 1)} wk` : ''}`, lost > 0 ? 'good' : ''),
+      stat('To goal', toGoal != null ? `${fmt(toGoal)} ${u}` : '—', goal != null ? `goal ${fmt(goal)} ${u}` : 'set a goal in Settings'));
+
+    // goal timeline
+    const tl = el('div', { class: 'card' }, el('h2', { text: 'Goal timeline' }));
+    if (goal != null && journeyPct != null) {
+      const fillBar = el('span'); fillBar.style.width = journeyPct + '%';
+      tl.append(el('div', { class: 'prow' }, el('div', { class: 'top' }, el('span', { text: `${fmt(start)} → ${fmt(goal)} ${u}` }), el('b', { text: `${fmt(journeyPct, 0)}% of the way` })),
+        el('div', { class: 'bar' }, fillBar)));
+      if (toGoal <= 0) tl.append(el('p', { class: 'verdict', text: '🎉 Goal reached! Talk to your provider about a maintenance plan.' }));
+      else {
+        const tr = trendRate();
+        const kv = el('dl', { class: 'kv' });
+        const base = lastW ? lastW.date : today;
+        if (tr && tr.perWeek > 0.05) {
+          const eta = addDays(base, Math.ceil(toGoal / (tr.perWeek / 7)));
+          const pw = (tr.perWeek / cur) * 100;
+          kv.append(el('dt', { text: 'Your current pace' }), el('dd', { text: `${fmt(tr.perWeek, 1)} ${u}/week (${fmt(pw, 1)}% of body weight)` }),
+            el('dt', { text: 'At this pace' }), el('dd', { text: `goal around ${monthYear(eta)}` }));
+          if (pw > 1.5) kv.append(el('dt', { text: 'Note' }), el('dd', { class: 'warn-text', text: 'Faster than 1.5%/week. Early weeks include water weight; expect it to slow. Your plan says not to step up while above 1.5%/week.' }));
+        } else kv.append(el('dt', { text: 'Your current pace' }), el('dd', { text: 'Not enough downward trend yet. Keep logging weigh-ins.' }));
+        const [lo, hi] = u === 'kg' ? [0.25, 0.5] : [0.5, 1];
+        kv.append(el('dt', { text: 'At a healthy pace' }), el('dd', { text: `${monthYear(addDays(base, Math.ceil(toGoal / (hi / 7))))} – ${monthYear(addDays(base, Math.ceil(toGoal / (lo / 7))))} (${lo}–${hi} ${u}/week)` }));
+        tl.append(kv, el('p', { class: 'note', text: 'Pace uses the trend of your last 4 weeks of weigh-ins, so one high or low day doesn\'t throw it off.' }));
+      }
+    } else tl.append(el('p', { class: 'empty', text: 'Set a goal weight in Settings to see your timeline.' }));
+
+    // body composition: first vs latest entry with measurements
+    const comp = el('div', { class: 'card' }, el('h2', { text: 'BMI & body fat' }));
+    const withBf = ws.filter((w) => bodyFatOf(w));
+    const firstBf = withBf[0], lastBf = withBf[withBf.length - 1];
+    const row = (label, a, b, unit, d = 1, lowerIsGood = true) => {
+      const ch = a != null && b != null ? b - a : null;
+      return [label, td(a != null ? `${fmt(a, d)}${unit}` : '—', 'num'), td(b != null ? `${fmt(b, d)}${unit}` : '—', 'num'),
+        td(ch != null && Math.abs(ch) > 0.0001 ? `${ch > 0 ? '+' : ''}${fmt(ch, d)}${unit}` : '—', 'num ' + (ch == null || !ch ? '' : (ch < 0) === lowerIsGood ? 'delta-down' : 'delta-up'))];
+    };
+    const rows = [row('Weight', start, cur, ` ${u}`), row('BMI', bmi(start), bmi(cur), '')];
+    if (firstBf) {
+      const a = bodyFatOf(firstBf), b = bodyFatOf(lastBf);
+      const wa = num(firstBf.weight), wb = num(lastBf.weight);
+      rows.push(row(`Body fat${a.est || b.est ? ' (est.)' : ''}`, a.v, b.v, '%'),
+        row('Fat mass', wa * a.v / 100, wb * b.v / 100, ` ${u}`),
+        row('Lean mass', wa * (1 - a.v / 100), wb * (1 - b.v / 100), ` ${u}`, 1, false));
+    }
+    comp.append(el('div', { class: 'table-wrap' }, table(['', { label: 'Start', num: true }, { label: 'Latest', num: true }, { label: 'Change', num: true }], rows)));
+    if (firstBf) comp.append(el('p', { class: 'note', text: `Body fat from ${monthYear(firstBf.date)}${lastBf !== firstBf ? ' to ' + monthYear(lastBf.date) : ''}. "est." = US Navy tape-measure formula (neck, waist${p.sex === 'male' ? '' : ', hips'} and height), accurate to about ±3–4 points. A DEXA scan is more precise. Lean mass should stay roughly steady; if it drops a lot, add protein and strength training.` }));
+    else comp.append(el('p', { class: 'note', text: 'Log neck, waist and hips with a weigh-in (Weight tab) and body fat is estimated automatically.' }));
+
+    // measurements
+    const meas = el('div', { class: 'card' }, el('h2', { text: 'Measurements' }));
+    const mrows = [];
+    MEAS.filter(([k]) => k !== 'bodyFat').forEach(([k, label]) => {
+      const vals = ws.filter((w) => num(w[k]) != null);
+      if (!vals.length) return;
+      const a = num(vals[0][k]), b = num(vals[vals.length - 1][k]), ch = b - a;
+      mrows.push([label, td(`${fmt(a)}`, 'num'), td(`${fmt(b)}`, 'num'),
+        td(vals.length > 1 && ch ? `${ch > 0 ? '+' : ''}${fmt(ch)}` : '—', 'num ' + (ch < 0 ? 'delta-down' : ch > 0 ? 'delta-up' : ''))]);
+    });
+    if (mrows.length) {
+      const all = ws.filter((w) => MEAS.some(([k]) => k !== 'bodyFat' && num(w[k]) != null));
+      const lostIn = ['neck', 'chest', 'underbust', 'waist', 'hips', 'arm', 'armR', 'thigh', 'thighR'].reduce((t, k) => {
+        const v = ws.filter((w) => num(w[k]) != null);
+        return v.length > 1 ? t + (num(v[0][k]) - num(v[v.length - 1][k])) : t;
+      }, 0);
+      meas.append(el('div', { class: 'table-wrap' }, table(['', { label: `First (${lu()})`, num: true }, { label: 'Latest', num: true }, { label: 'Change', num: true }], mrows)),
+        el('p', { class: 'hint', text: `${plural(all.length, 'measurement day')}${all.length ? ` · ${monthYear(all[0].date)} → ${monthYear(all[all.length - 1].date)}` : ''}${lostIn > 0 ? ` · ${fmt(lostIn)} ${lu()} lost in total` : ''}` }));
+      const latest = (k) => { const v = ws.filter((w) => num(w[k]) != null); return v.length ? num(v[v.length - 1][k]) : null; };
+      const wa = latest('waist'), hp = latest('hips'), ht = num(p.height, 1);
+      const kv = [];
+      if (wa && hp) kv.push(el('dt', { text: 'Waist ÷ hips' }), el('dd', { text: `${fmt(wa / hp, 2)} ${wa / hp <= (p.sex === 'male' ? 0.9 : 0.8) ? '✓ healthy' : ''}` }));
+      if (wa && ht) kv.push(el('dt', { text: 'Waist ÷ height' }), el('dd', { text: `${fmt(wa / ht, 2)} ${wa / ht < 0.5 ? '✓ healthy (under 0.5)' : '(aim for under 0.5)'}` }));
+      if (kv.length) meas.append(el('dl', { class: 'kv' }, kv));
+    } else meas.append(el('p', { class: 'empty', text: 'No measurements yet. Add them with a weigh-in on the Weight tab.' }));
+
+    // chart
+    const chartCard = el('div', { class: 'card' }, el('h2', { text: 'Weight trend' }));
+    const chartHost = el('div', { class: 'chart' });
+    chartCard.append(chartHost);
+
+    // log
+    const logCard = el('div', { class: 'card' }, el('h2', { text: 'Progress log' }));
+    const lrows = [...ws].reverse().map((w) => {
+      const bf = bodyFatOf(w), wt = num(w.weight), d = wt - start;
+      return [td(fmtDate(w.date), 'nowrap'), td(`${fmt(wt)}`, 'num'),
+        td(d ? `${d > 0 ? '+' : ''}${fmt(d)}` : '—', 'num ' + (d < 0 ? 'delta-down' : d > 0 ? 'delta-up' : '')),
+        td(bmi(wt) != null ? fmt(bmi(wt)) : '—', 'num'), td(bf ? `${fmt(bf.v)}%${bf.est ? '*' : ''}` : '—', 'num'),
+        td(num(w.waist) != null ? fmt(num(w.waist)) : '—', 'num'), td(num(w.hips) != null ? fmt(num(w.hips)) : '—', 'num'), w.notes || ''];
+    });
+    logCard.append(el('div', { class: 'table-wrap' }, table(['Date', { label: `Weight (${u})`, num: true }, { label: 'vs start', num: true }, { label: 'BMI', num: true },
+      { label: 'Body fat', num: true }, { label: 'Waist', num: true }, { label: 'Hips', num: true }, 'Notes'], lrows)),
+      el('p', { class: 'hint', text: '* estimated from tape measurements.' }),
+      el('div', { class: 'actions' }, el('button', { type: 'button', class: 'btn ghost small', 'data-goto': 'weight' }, 'Add a weigh-in or measurements')));
+
+    fill(host, stats, el('div', { class: 'grid-2' }, tl, comp), meas, chartCard, logCard);
+    weightChart(chartHost);
+  }
+
   // ---------- render: workouts ----------
   function renderWorkouts() {
     const today = todayStr();
@@ -2015,6 +2170,7 @@
     renderDashboard();
     renderDoses();
     renderWeight();
+    renderProgress();
     renderFood();
     renderWorkouts();
     renderCheckins();
@@ -2023,13 +2179,13 @@
   }
 
   // ---------- tabs ----------
-  const TABS = ['dashboard', 'doses', 'weight', 'food', 'workouts', 'checkin', 'fridays', 'guide', 'settings'];
+  const TABS = ['dashboard', 'progress', 'doses', 'weight', 'food', 'workouts', 'checkin', 'fridays', 'guide', 'settings'];
   function showTab(name, scroll = true) {
     if (!TABS.includes(name)) name = 'dashboard';
     document.querySelectorAll('.tab').forEach((s) => { s.hidden = s.id !== 'tab-' + name; });
     document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === name ? 'page' : 'false'));
     const more = document.querySelector('.bottom-nav [data-more]');
-    if (more) more.setAttribute('aria-current', ['weight', 'workouts', 'fridays', 'guide', 'settings'].includes(name) ? 'page' : 'false');
+    if (more) more.setAttribute('aria-current', ['progress', 'weight', 'workouts', 'fridays', 'guide', 'settings'].includes(name) ? 'page' : 'false');
     $('#more-sheet').hidden = true;
     try { history.replaceState(null, '', '#' + name); } catch (e) { /* file:// may block */ }
     if (scroll) window.scrollTo(0, 0);
@@ -2177,6 +2333,7 @@
       p.carbTarget = num(v.carbTarget, 0, 600) ?? '';
       p.fatTarget = num(v.fatTarget, 0, 300) ?? '';
       p.theme = ['light', 'dark', 'auto'].includes(v.theme) ? v.theme : 'light';
+      p.sex = v.sex === 'male' ? 'male' : 'female';
       if (oldUnits !== p.units && (S.weights.length) && !confirm('Changing units won\'t convert weights you already logged. Continue?')) { p.units = oldUnits; fillProfileForm(); return; }
       touchSettings(); save(); renderAll(); fillProfileForm(); toast('Profile saved');
     });

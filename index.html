@@ -12,9 +12,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My Journey">
 <title>My Tirzepatide Journey</title>
-<link rel="stylesheet" href="styles.css?v=16">
-<script src="ingredients.js?v=16" defer></script>
-<script src="app.js?v=16" defer></script>
+<link rel="stylesheet" href="styles.css?v=18">
+<script src="ingredients.js?v=18" defer></script>
+<script src="app.js?v=18" defer></script>
 </head>
 <body>
 <header class="app-header">
@@ -33,6 +33,7 @@
   </div>
   <nav class="tabs wrap" aria-label="Sections">
     <button type="button" data-tab="dashboard">Home</button>
+    <button type="button" data-tab="progress">Progress</button>
     <button type="button" data-tab="doses">Doses</button>
     <button type="button" data-tab="weight">Weight</button>
     <button type="button" data-tab="food">Food</button>
@@ -53,6 +54,7 @@
 </nav>
 <div class="more-sheet" id="more-sheet" hidden>
   <div class="sheet" role="dialog" aria-label="More sections">
+    <button type="button" data-tab="progress">Progress</button>
     <button type="button" data-tab="weight">Weight</button>
     <button type="button" data-tab="workouts">Workouts</button>
     <button type="button" data-tab="fridays">Fridays</button>
@@ -128,6 +130,11 @@
 </section>
 
 <!-- ============ WEIGHT ============ -->
+<!-- ============ PROGRESS ============ -->
+<section id="tab-progress" class="tab" hidden>
+  <div id="progress-root" class="stack"></div>
+</section>
+
 <section id="tab-weight" class="tab" hidden>
   <div class="card">
     <h2>Log weight &amp; measurements</h2>
@@ -597,6 +604,7 @@
     <form id="form-profile" class="form-grid three" autocomplete="off">
       <label>Name<input type="text" name="name" maxlength="60"></label>
       <label>Appearance<select name="theme"><option value="light">Light (cream)</option><option value="dark">Dark</option><option value="auto">Match my device</option></select></label>
+      <label>Sex <span class="hint">(for the body-fat formula)</span><select name="sex"><option value="female">Female</option><option value="male">Male</option></select></label>
       <label>Units<select name="units"><option value="lb">Pounds / inches</option><option value="kg">Kilograms / cm</option></select></label>
       <label>Journey start date<input type="date" name="startDate"></label>
       <label>Start weight (<span class="u-w"></span>)<input type="number" name="startWeight" step="0.1" min="40" max="1000"></label>

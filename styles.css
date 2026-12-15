@@ -372,3 +372,4 @@ label.check input[type="number"] { width: 90px; }
 .sync-btn { display: inline-flex; align-items: center; gap: 6px; }
 .sync-btn.spinning svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.stack { display: grid; gap: 16px; min-width: 0; }
