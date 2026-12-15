@@ -1870,6 +1870,46 @@
     renderSyncSettings();
   }
 
+  // Non-destructive update file: adds/updates entries and settings without wiping existing data.
+  function applyUpdate(pt) {
+    const done = [];
+    const PKEYS = ['name', 'startDate', 'startWeight', 'goalWeight', 'height', 'injectionDay', 'sex'];
+    if (pt.profile && typeof pt.profile === 'object') {
+      const merged = normalize({ profile: Object.assign({}, S.profile, Object.fromEntries(PKEYS.filter((k) => k in pt.profile).map((k) => [k, pt.profile[k]]))) }).profile;
+      PKEYS.forEach((k) => { S.profile[k] = merged[k]; });
+      touchSettings();
+      done.push('settings');
+    }
+    if (Array.isArray(pt.remove)) {
+      for (const id of pt.remove.slice(0, 100)) {
+        if (typeof id !== 'string') continue;
+        for (const k of ['weights', 'injections', 'vials']) if (S[k].some((x) => x.id === id)) { S[k] = S[k].filter((x) => x.id !== id); tomb(id); done.push('removed old entry'); }
+      }
+    }
+    let wN = 0, iN = 0;
+    for (const w of Array.isArray(pt.weights) ? pt.weights.slice(0, 500) : []) {
+      const weight = num(w && w.weight, 20, 1000);
+      if (!w || !isDate(w.date) || weight == null) continue;
+      const e = { id: uid(), u: Date.now(), date: w.date, weight, notes: str(w.notes, 300) };
+      MEAS.forEach(([k]) => { const n = num(w[k], 0, 1000); if (n != null) e[k] = n; });
+      S.weights.filter((x) => x.date === w.date).forEach((x) => tomb(x.id));
+      S.weights = S.weights.filter((x) => x.date !== w.date);
+      S.weights.push(e); wN++;
+    }
+    for (const i of Array.isArray(pt.injections) ? pt.injections.slice(0, 200) : []) {
+      const dose = num(i && i.dose, 0, 30);
+      if (!i || !isDate(i.date) || dose == null || S.injections.some((x) => x.date === i.date)) continue;
+      S.injections.push({ id: uid(), u: Date.now(), date: i.date, dose, units: num(i.units, 0, 100), site: SITES.includes(i.site) ? i.site : '', notes: str(i.notes, 300) }); iN++;
+    }
+    for (const v of Array.isArray(pt.vials) ? pt.vials.slice(0, 50) : []) {
+      if (v && isDate(v.date) && !S.vials.some((x) => x.date === v.date)) S.vials.push({ id: uid(), u: Date.now(), date: v.date });
+    }
+    if (wN) done.push(plural(wN, 'weigh-in'));
+    if (iN) done.push(plural(iN, 'dose'));
+    save(); fillProfileForm(); resetInjectionForm(); renderAll();
+    alert(`Update added: ${done.length ? [...new Set(done)].join(', ') : 'nothing new'}. Everything else you logged is unchanged.`);
+  }
+
   // ---------- progress page ----------
   function navyBodyFat(e) {
     const metric = S.profile.units === 'kg';
@@ -2378,6 +2418,7 @@
       reader.onload = async () => {
         let data;
         try { data = JSON.parse(String(reader.result)); } catch (err) { return bad('That file isn\'t a valid backup (JSON).'); }
+        if (data && data.kind === 'journey-update') { applyUpdate(data); return; }
         if (!data || typeof data !== 'object' || !data.profile) return bad('That file doesn\'t look like a tracker backup.');
         if (!confirm('Replace ALL current data with this backup?')) return;
         S = normalize(data);
