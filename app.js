@@ -2254,7 +2254,7 @@
 
   function applyLayout(l) { document.documentElement.dataset.layout = l === 'simple' ? 'simple' : 'full'; }
   const isSimple = () => S.profile.layout === 'simple';
-  const SIMPLE_TABS = ['progress', 'doses', 'weight', 'settings'];
+  const SIMPLE_TABS = ['progress', 'doses', 'weight', 'workouts', 'settings'];
   function applyTheme(t) {
     document.documentElement.dataset.theme = ['light', 'dark', 'auto'].includes(t) ? t : 'light';
   }
