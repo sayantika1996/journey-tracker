@@ -214,12 +214,13 @@
       version: 1,
       profile: {
         name: '', units: 'lb', startDate: todayStr(), startWeight: '', goalWeight: '', height: '',
-        injectionDay: '', proteinTarget: 100, fiberTarget: 30, waterTarget: 8, stepGoal: 7000, calorieTarget: '', carbTarget: '', fatTarget: '', theme: 'light', sex: 'female'
+        injectionDay: '', proteinTarget: 100, fiberTarget: 30, waterTarget: 8, stepGoal: 7000, calorieTarget: '', carbTarget: '', fatTarget: '', theme: 'light', sex: 'female', layout: 'full'
       },
       meta: { lastBackup: '', su: 0, deleted: {} },
       plan: { vialMl: 1, levels: [] },
       vials: [],
       dishes: [],
+      stepAnswers: {},
       injections: [], weights: [], foods: [], workouts: [], checkins: [],
       water: {},
       fridays: {
@@ -252,6 +253,7 @@
     if (d.profile.units !== 'kg') d.profile.units = 'lb';
     if (!['light', 'dark', 'auto'].includes(d.profile.theme)) d.profile.theme = 'light';
     if (d.profile.sex !== 'male') d.profile.sex = 'female';
+    if (d.profile.layout !== 'simple') d.profile.layout = 'full';
     if (obj.meta && typeof obj.meta === 'object') {
       Object.assign(d.meta, pick(obj.meta, ['lastBackup', 'su']));
       d.meta.su = num(d.meta.su, 0) || 0;
@@ -271,6 +273,13 @@
     }
     if (obj.water && typeof obj.water === 'object') {
       for (const [k, v] of Object.entries(obj.water)) if (isDate(k) && Number.isFinite(v) && v >= 0) d.water[k] = v;
+    }
+    if (obj.stepAnswers && typeof obj.stepAnswers === 'object') {
+      for (const [k, v] of Object.entries(obj.stepAnswers).slice(0, 200)) {
+        if (!isDate(k) || !v || typeof v !== 'object') continue;
+        const yn = (x) => (x === 'yes' || x === 'no' ? x : '');
+        d.stepAnswers[k] = { se: yn(v.se), hist: yn(v.hist), u: num(v.u, 0) || 0 };
+      }
     }
     if (Array.isArray(obj.dishes)) {
       d.dishes = obj.dishes.filter((x) => x && typeof x === 'object' && typeof x.name === 'string').slice(0, 300).map((x) => ({
@@ -406,18 +415,22 @@
       weeks = Math.max(1, diffDays(base.date, end.date) / 7);
       rate = ((num(base.weight) - num(end.weight)) / num(base.weight) * 100) / weeks;
     }
+    const ans = S.stepAnswers[cur.start] || {};
+    const seAuto = ck.length ? se.length === 0 : null;
     return {
-      cur, lv, next, need, ck, se, rate, weeks, base, end,
+      cur, lv, next, need, ck, se, rate, weeks, base, end, ans,
       timeOk: cur.count >= need,
-      seOk: ck.length ? se.length === 0 : null,
-      rateOk: rate == null ? null : rate < 1.5
+      seOk: ans.se === 'no' ? true : ans.se === 'yes' ? false : seAuto,
+      rateOk: rate == null ? null : rate < 1.5,
+      histOk: ans.hist === 'no' ? true : ans.hist === 'yes' ? false : null
     };
   }
   function stepUpShort() {
     const c = stepUpCheck();
     if (!c) return null;
     if (!c.next) return c.lv ? 'Last level in your plan' : null;
-    if (c.timeOk && c.seOk && c.rateOk) return 'Criteria met. See the Doses tab.';
+    if (c.timeOk && c.seOk && c.rateOk && c.histOk) return 'All 4 criteria met. See the Doses tab.';
+    if (c.seOk === false || c.rateOk === false || c.histOk === false) return `Stay on this level (${Math.min(c.cur.count, c.need)} of ${c.need} weeks)`;
     return `${Math.min(c.cur.count, c.need)} of ${c.need} weeks at this level`;
   }
 
@@ -755,26 +768,46 @@
   function renderStepUp() {
     const host = clear($('#uptitrate'));
     const c = stepUpCheck();
-    if (!c) { host.append(el('p', { class: 'empty', text: 'Log your doses, weigh-ins and daily check-ins, and this checks your plan\'s step-up rules for you.' })); return; }
+    if (!c) { host.append(el('p', { class: 'empty', text: 'Log your doses and weigh-ins, and this checks your plan\'s step-up rules for you.' })); return; }
     const mark = (ok) => (ok === true ? '✓' : ok === false ? '✗' : '?');
     const cls = (ok) => 'crit ' + (ok === true ? 'ok' : ok === false ? 'no' : 'unk');
+    const lbWeek = c.end ? (num(c.end.weight) * 0.015) : null;
+    const ask = (key, q, yesLabel, noLabel) => {
+      const sel = el('select', { 'aria-label': q }, el('option', { value: '', text: 'Not answered yet' }), el('option', { value: 'no', text: noLabel }), el('option', { value: 'yes', text: yesLabel }));
+      sel.value = c.ans[key] || '';
+      sel.addEventListener('change', () => {
+        const cur = Object.assign({ se: '', hist: '' }, S.stepAnswers[c.cur.start]);
+        cur[key] = sel.value; cur.u = Date.now();
+        S.stepAnswers[c.cur.start] = cur;
+        save(); renderAll();
+      });
+      return el('label', { class: 'crit-ask' }, q, sel);
+    };
+    const seDetail = c.ans.se === 'no' ? 'You answered: none since this level started'
+      : c.ans.se === 'yes' ? 'You answered: yes, I\'ve had side effects'
+      : c.ck.length ? (c.se.length ? `${plural(c.se.length, 'check-in day')} with symptoms` : `${plural(c.ck.length, 'check-in')}, all symptom-free`) : 'Answer below';
     const items = [
-      [c.timeOk, `${c.need} weeks at current dose`, `${c.cur.count} of ${c.need} doses at ${doseLabel(c.cur.dose)}`],
-      [c.seOk, 'No side effects', c.seOk === null ? 'No check-ins logged since this dose started' : c.se.length ? `${plural(c.se.length, 'day')} with symptoms (latest ${fmtShort(c.se[c.se.length - 1].date)})` : `${plural(c.ck.length, 'check-in')}, all symptom-free`],
-      [c.rateOk, 'Losing under 1.5% of body weight per week', c.rate == null ? 'Needs a weigh-in near the start of this dose and a more recent one' : `${fmt(c.rate, 2)}% per week (${fmt(num(c.base.weight))} → ${fmt(num(c.end.weight))} ${wu()} over ${fmt(c.weeks, 1)} wk)`],
-      [null, 'No changes to medical, social or surgical history', 'Only you can confirm this one']
+      [c.timeOk || null, `${c.need} doses at this level`, `${c.cur.count} of ${c.need} doses at ${doseLabel(c.cur.dose)} since ${fmtShort(c.cur.start)}`],
+      [c.seOk, 'No side effects', seDetail],
+      [c.rateOk, 'Losing under 1.5% of body weight a week', c.rate == null ? 'Needs a weigh-in near the start of this level and a recent one'
+        : `${fmt(c.rate, 1)}% a week ≈ ${fmt((num(c.base.weight) - num(c.end.weight)) / c.weeks, 1)} ${wu()}/week (${fmt(num(c.base.weight))} → ${fmt(num(c.end.weight))} over ${fmt(c.weeks, 1)} wk)${lbWeek ? ` · limit ≈ ${fmt(lbWeek, 1)} ${wu()}/week` : ''}`],
+      [c.histOk, 'No changes to medical, social or surgical history', c.ans.hist === 'no' ? 'You answered: nothing has changed' : c.ans.hist === 'yes' ? 'You answered: something has changed. Check with Fridays first' : 'Answer below']
     ];
-    host.append(el('ul', { class: 'crit-list' }, items.map(([ok, t, d]) =>
-      el('li', { class: cls(ok) }, el('span', { class: 'mark', text: mark(ok) }), el('div', null, el('b', { text: t }), el('div', { class: 'hint', text: d }))))));
+    host.append(el('ul', { class: 'crit-list' }, items.map(([ok, t, d], idx) =>
+      el('li', { class: cls(ok) }, el('span', { class: 'mark', text: idx === 0 && !c.timeOk ? `${c.cur.count}/${c.need}` : mark(ok) }), el('div', null, el('b', { text: t }), el('div', { class: 'hint', text: d }))))),
+      el('div', { class: 'form-grid' },
+        ask('se', 'Side effects since this level started?', 'Yes, some', 'None'),
+        ask('hist', 'Any changes to medical, social or surgical history?', 'Yes', 'No changes')));
     let verdict;
-    const auto = [c.timeOk, c.seOk, c.rateOk];
+    const all = [c.timeOk, c.seOk, c.rateOk, c.histOk];
     if (!c.next) verdict = c.lv ? 'You\'re on the last level in your plan. Talk to your Fridays provider about next steps.' : 'Add your titration plan in Settings to see your next level.';
-    else if (auto.every((x) => x === true)) verdict = `Meets the tracked criteria. If your history hasn't changed, your plan allows moving to ${levelName(c.next, c.lv.i + 1)}: ${fmt(c.next.mg, 3)} mg = ${unitsText(c.next.units)}. Remember the 4-week birth control precaution after a step up.`;
-    else if (auto.some((x) => x === false)) verdict = `Not yet. Stay at ${doseLabel(c.cur.dose)}, and message Fridays if you're unsure.`;
-    else verdict = 'Not enough data yet. Keep logging weigh-ins and daily check-ins.';
+    else if (all.every((x) => x === true)) verdict = `All 4 criteria met. Your plan allows moving to ${levelName(c.next, c.lv.i + 1)}: ${fmt(c.next.mg, 3)} mg = ${unitsText(c.next.units)} on your next dose. Remember the 4-week birth control precaution after a step up.`;
+    else if (all.some((x) => x === false)) verdict = `Not yet. Stay on ${doseLabel(c.cur.dose)} and check again next week. Message Fridays if you're unsure.`;
+    else verdict = c.timeOk ? 'Answer the questions above to finish the check.' : `Keep going: ${c.need - c.cur.count} more ${c.need - c.cur.count === 1 ? 'dose' : 'doses'} at this level before you can step up.`;
     host.append(el('p', { class: 'verdict', text: verdict }),
       el('p', { class: 'note', text: 'Based on the self-step-up rule in your Fridays/OpenLoop instructions. Your provider has the final say.' }));
   }
+
   function renderVial() {
     const host = clear($('#vial-info'));
     const v = vialStatus();
@@ -1783,6 +1816,8 @@
     }
     for (const [d, v] of Object.entries(b.water)) out.water[d] = Math.max(out.water[d] || 0, v);
     if ((b.meta.su || 0) > (a.meta.su || 0)) { out.profile = b.profile; out.plan = b.plan; out.fridays.rx = b.fridays.rx; }
+    out.stepAnswers = Object.assign({}, b.stepAnswers);
+    for (const [k, v] of Object.entries(a.stepAnswers)) if (!out.stepAnswers[k] || (v.u || 0) >= (out.stepAnswers[k].u || 0)) out.stepAnswers[k] = v;
     out.meta.su = Math.max(a.meta.su || 0, b.meta.su || 0);
     out.meta.lastBackup = [a.meta.lastBackup, b.meta.lastBackup].filter(isDate).sort().pop() || '';
     out.meta.deleted = del;
@@ -2059,7 +2094,23 @@
       el('p', { class: 'hint', text: '* estimated from tape measurements.' }),
       el('div', { class: 'actions' }, el('button', { type: 'button', class: 'btn ghost small', 'data-goto': 'weight' }, 'Add a weigh-in or measurements')));
 
-    fill(host, stats, el('div', { class: 'grid-2' }, tl, comp), meas, chartCard, logCard);
+    const doseCard = el('div', { class: 'card' }, el('h2', { text: 'Next dose & step-up' }));
+    const li = lastInjection();
+    if (li) {
+      const due = addDays(li.date, 7), n = diffDays(today, due);
+      const lvl = levelFor(li.dose);
+      const v = vialStatus();
+      const kv = el('dl', { class: 'kv' },
+        el('dt', { text: 'Next dose' }), el('dd', { text: `${fmtDate(due)} · ${n > 0 ? 'in ' + plural(n, 'day') : n === 0 ? 'today' : plural(-n, 'day') + ' overdue'}` }),
+        el('dt', { text: 'Current level' }), el('dd', { text: `${lvl ? levelName(lvl, lvl.i) + ' · ' : ''}${fmt(num(li.dose), 3)} mg${injUnits(li) != null ? ' · ' + fmt(injUnits(li), 1) + ' units' : ''}` }));
+      const su = stepUpShort();
+      if (su) kv.append(el('dt', { text: 'Step-up check' }), el('dd', { text: su }));
+      if (v) kv.append(el('dt', { text: 'Vial' }), el('dd', { text: `≈${fmt(v.left, 2)} mL left · discard by ${fmtShort(v.discard)}` }));
+      doseCard.append(kv, el('div', { class: 'actions' },
+        el('button', { type: 'button', class: 'btn small', 'data-goto': 'doses' }, 'Log a dose'),
+        el('button', { type: 'button', class: 'btn ghost small', 'data-goto': 'doses' }, 'See step-up check')));
+    } else doseCard.append(el('p', { class: 'empty', text: 'No doses logged yet.' }), el('button', { type: 'button', class: 'btn small', 'data-goto': 'doses' }, 'Log a dose'));
+    fill(host, stats, doseCard, el('div', { class: 'grid-2' }, tl, comp), meas, chartCard, logCard);
     weightChart(chartHost);
   }
 
@@ -2201,11 +2252,15 @@
     document.querySelectorAll('.u-l').forEach((n) => { n.textContent = lu(); });
   }
 
+  function applyLayout(l) { document.documentElement.dataset.layout = l === 'simple' ? 'simple' : 'full'; }
+  const isSimple = () => S.profile.layout === 'simple';
+  const SIMPLE_TABS = ['progress', 'doses', 'weight', 'settings'];
   function applyTheme(t) {
     document.documentElement.dataset.theme = ['light', 'dark', 'auto'].includes(t) ? t : 'light';
   }
   function renderAll() {
     applyTheme(S.profile.theme);
+    applyLayout(S.profile.layout);
     renderUnits();
     renderDashboard();
     renderDoses();
@@ -2221,7 +2276,8 @@
   // ---------- tabs ----------
   const TABS = ['dashboard', 'progress', 'doses', 'weight', 'food', 'workouts', 'checkin', 'fridays', 'guide', 'settings'];
   function showTab(name, scroll = true) {
-    if (!TABS.includes(name)) name = 'dashboard';
+    if (!TABS.includes(name)) name = isSimple() ? 'progress' : 'dashboard';
+    if (isSimple() && !SIMPLE_TABS.includes(name)) name = 'progress';
     document.querySelectorAll('.tab').forEach((s) => { s.hidden = s.id !== 'tab-' + name; });
     document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-current', b.dataset.tab === name ? 'page' : 'false'));
     const more = document.querySelector('.bottom-nav [data-more]');
@@ -2374,9 +2430,11 @@
       p.fatTarget = num(v.fatTarget, 0, 300) ?? '';
       p.theme = ['light', 'dark', 'auto'].includes(v.theme) ? v.theme : 'light';
       p.sex = v.sex === 'male' ? 'male' : 'female';
+      p.layout = v.layout === 'simple' ? 'simple' : 'full';
       if (oldUnits !== p.units && (S.weights.length) && !confirm('Changing units won\'t convert weights you already logged. Continue?')) { p.units = oldUnits; fillProfileForm(); return; }
       touchSettings(); save(); renderAll(); fillProfileForm(); toast('Profile saved');
     });
+    $('#form-profile').layout.addEventListener('change', (e) => { S.profile.layout = e.target.value === 'simple' ? 'simple' : 'full'; applyLayout(S.profile.layout); touchSettings(); save(); renderAll(); });
     $('#form-profile').theme.addEventListener('change', (e) => { applyTheme(e.target.value); S.profile.theme = e.target.value; touchSettings(); save(); });
     $('#btn-suggest-water').addEventListener('click', () => {
       const f = $('#form-profile');

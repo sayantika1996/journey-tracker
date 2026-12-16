@@ -373,3 +373,9 @@ label.check input[type="number"] { width: 90px; }
 .sync-btn.spinning svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .stack { display: grid; gap: 16px; min-width: 0; }
+
+/* ---------- layout modes ---------- */
+html[data-layout="simple"] .full-only { display: none !important; }
+html:not([data-layout="simple"]) .simple-only { display: none !important; }
+.crit-ask { margin-top: 4px; }
+.crit.unk .mark { font-size: .72rem; }
