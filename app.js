@@ -903,8 +903,8 @@
   }
 
   // ---------- render: weight ----------
-  const MEAS = [['neck', 'Neck'], ['chest', 'Chest'], ['underbust', 'Underbust'], ['waist', 'Waist'], ['hips', 'Hips'], ['arm', 'Left arm'], ['armR', 'Right arm'],
-    ['thigh', 'Left thigh'], ['thighR', 'Right thigh'], ['wrist', 'Wrist'], ['bodyFat', 'Body fat %']];
+  const MEAS = [['neck', 'Neck'], ['underarm', 'Underarm chest'], ['chest', 'Chest'], ['underbust', 'Underbust'], ['waist', 'Waist'], ['hips', 'Hips'], ['arm', 'Left arm'], ['armR', 'Right arm'],
+    ['thigh', 'Left thigh'], ['thighR', 'Right thigh'], ['wrist', 'Left wrist'], ['wristR', 'Right wrist'], ['bodyFat', 'Body fat %']];
   function renderWeight() {
     renderPhotos();
     weightChart($('#weight-chart'));
@@ -2061,7 +2061,7 @@
     });
     if (mrows.length) {
       const all = ws.filter((w) => MEAS.some(([k]) => k !== 'bodyFat' && num(w[k]) != null));
-      const lostIn = ['neck', 'chest', 'underbust', 'waist', 'hips', 'arm', 'armR', 'thigh', 'thighR'].reduce((t, k) => {
+      const lostIn = ['neck', 'underarm', 'chest', 'underbust', 'waist', 'hips', 'arm', 'armR', 'thigh', 'thighR'].reduce((t, k) => {
         const v = ws.filter((w) => num(w[k]) != null);
         return v.length > 1 ? t + (num(v[0][k]) - num(v[v.length - 1][k])) : t;
       }, 0);
