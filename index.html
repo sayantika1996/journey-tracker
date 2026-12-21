@@ -12,9 +12,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="My Journey">
 <title>My Tirzepatide Journey</title>
-<link rel="stylesheet" href="styles.css?v=22">
-<script src="ingredients.js?v=22" defer></script>
-<script src="app.js?v=22" defer></script>
+<link rel="stylesheet" href="styles.css?v=23">
+<script src="ingredients.js?v=23" defer></script>
+<script src="app.js?v=23" defer></script>
 </head>
 <body>
 <header class="app-header">
@@ -144,19 +144,19 @@
     <h2>Log weight &amp; measurements</h2>
     <form id="form-weight" class="form-grid" autocomplete="off">
       <label>Date<input type="date" name="date" required></label>
-      <label>Weight (<span class="u-w"></span>)<input type="number" name="weight" step="0.1" min="40" max="1000" required></label>
-      <label>Neck (<span class="u-l"></span>)<input type="number" name="neck" step="0.1" min="0" max="100"></label>
-      <label>Underarm chest (<span class="u-l"></span>)<input type="number" name="underarm" step="0.1" min="0" max="400"></label>
-      <label>Chest / bust (<span class="u-l"></span>)<input type="number" name="chest" step="0.1" min="0" max="400"></label>
-      <label>Underbust (<span class="u-l"></span>)<input type="number" name="underbust" step="0.1" min="0" max="400"></label>
-      <label>Waist (<span class="u-l"></span>)<input type="number" name="waist" step="0.1" min="0" max="400"></label>
-      <label>Hips (<span class="u-l"></span>)<input type="number" name="hips" step="0.1" min="0" max="400"></label>
-      <label>Left arm (<span class="u-l"></span>)<input type="number" name="arm" step="0.1" min="0" max="200"></label>
-      <label>Right arm (<span class="u-l"></span>)<input type="number" name="armR" step="0.1" min="0" max="200"></label>
-      <label>Left thigh (<span class="u-l"></span>)<input type="number" name="thigh" step="0.1" min="0" max="300"></label>
-      <label>Right thigh (<span class="u-l"></span>)<input type="number" name="thighR" step="0.1" min="0" max="300"></label>
-      <label>Left wrist (<span class="u-l"></span>)<input type="number" name="wrist" step="0.1" min="0" max="100"></label>
-      <label>Right wrist (<span class="u-l"></span>)<input type="number" name="wristR" step="0.1" min="0" max="100"></label>
+      <label><span>Weight (<span class="u-w"></span>)</span><input type="number" name="weight" step="0.1" min="40" max="1000" required></label>
+      <label><span>Neck (<span class="u-l"></span>)</span><input type="number" name="neck" step="0.1" min="0" max="100"></label>
+      <label><span>Underarm chest (<span class="u-l"></span>)</span><input type="number" name="underarm" step="0.1" min="0" max="400"></label>
+      <label><span>Chest / bust (<span class="u-l"></span>)</span><input type="number" name="chest" step="0.1" min="0" max="400"></label>
+      <label><span>Underbust (<span class="u-l"></span>)</span><input type="number" name="underbust" step="0.1" min="0" max="400"></label>
+      <label><span>Waist (<span class="u-l"></span>)</span><input type="number" name="waist" step="0.1" min="0" max="400"></label>
+      <label><span>Hips (<span class="u-l"></span>)</span><input type="number" name="hips" step="0.1" min="0" max="400"></label>
+      <label><span>Left arm (<span class="u-l"></span>)</span><input type="number" name="arm" step="0.1" min="0" max="200"></label>
+      <label><span>Right arm (<span class="u-l"></span>)</span><input type="number" name="armR" step="0.1" min="0" max="200"></label>
+      <label><span>Left thigh (<span class="u-l"></span>)</span><input type="number" name="thigh" step="0.1" min="0" max="300"></label>
+      <label><span>Right thigh (<span class="u-l"></span>)</span><input type="number" name="thighR" step="0.1" min="0" max="300"></label>
+      <label><span>Left wrist (<span class="u-l"></span>)</span><input type="number" name="wrist" step="0.1" min="0" max="100"></label>
+      <label><span>Right wrist (<span class="u-l"></span>)</span><input type="number" name="wristR" step="0.1" min="0" max="100"></label>
       <label>Body fat %<input type="number" name="bodyFat" step="0.1" min="1" max="80"></label>
       <label class="span-2">Notes<input type="text" name="notes" maxlength="300" placeholder="e.g. Clothes fitting looser"></label>
       <div class="actions span-2"><button type="submit" class="btn">Save</button></div>
@@ -614,9 +614,9 @@
       <label>Sex <span class="hint">(for the body-fat formula)</span><select name="sex"><option value="female">Female</option><option value="male">Male</option></select></label>
       <label>Units<select name="units"><option value="lb">Pounds / inches</option><option value="kg">Kilograms / cm</option></select></label>
       <label>Journey start date<input type="date" name="startDate"></label>
-      <label>Start weight (<span class="u-w"></span>)<input type="number" name="startWeight" step="0.1" min="40" max="1000"></label>
-      <label>Goal weight (<span class="u-w"></span>)<input type="number" name="goalWeight" step="0.1" min="40" max="1000"></label>
-      <label>Height (<span class="u-l"></span>)<input type="number" name="height" step="0.1" min="20" max="300"></label>
+      <label><span>Start weight (<span class="u-w"></span>)</span><input type="number" name="startWeight" step="0.1" min="40" max="1000"></label>
+      <label><span>Goal weight (<span class="u-w"></span>)</span><input type="number" name="goalWeight" step="0.1" min="40" max="1000"></label>
+      <label><span>Height (<span class="u-l"></span>)</span><input type="number" name="height" step="0.1" min="20" max="300"></label>
       <label>Injection day<select name="injectionDay">
         <option value="">Not set</option><option>Sunday</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option>
       </select></label>
